@@ -96,6 +96,11 @@
         'ConvertTo-PortList'
         'Test-HostAddress'
 
+        # -- Public/Injects - Inject Scripts ---------------------------------------------
+        'Set-Banner'
+        'Initialize-ClamAVConfiguration'
+        'Install-Wazuh'
+
         # -- Dev/ - experimental ---------------------------------------------
         'Backup-WindowsState'
         'Restore-WindowsState'
