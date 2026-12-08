@@ -62,6 +62,7 @@
 
         # -- Public/TH-IR/ ----------------------------------------------------
         'Install-Splunk'
+        'Install-Splunk-Contained'
         'Enable-AdvancedAuditing'
 
         # -- Public/Patching/ ------------------------------------------------
