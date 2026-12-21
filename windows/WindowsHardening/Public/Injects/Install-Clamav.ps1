@@ -1,65 +1,161 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 
 function Install-Clamav {
     <#
     .SYNOPSIS
-        Prepares configuration files for an existing ClamAV installation.
+        Downloads and installs ClamAV 1.4.7, configures it, and updates signatures.
     .DESCRIPTION
-        ClamAV must already be installed. Creates missing freshclam.conf and
-        clamd.conf from conf_examples and comments out their Example directive.
-        Preserves existing settings and backs up a config before changing it.
-        Does not install ClamAV, update signatures, or schedule scans.
+        Uses the official Windows MSI for the operating system's architecture.
+        Tries clamav.net first, then Cisco Talos's matching GitHub release.
+        Installs without restarting Windows and verifies version 1.4.7. Prepares
+        freshclam.conf and clamd.conf while preserving existing settings, then
+        runs FreshClam once to download detection databases. After a successful
+        update, asks y/n whether to scan Windows System32 and its subfolders once.
+        Reports detections without removing files. Does not schedule tasks or
+        start a scanning service.
     .PARAMETER InstallPath
-        ClamAV installation directory; independent of the current directory.
+        Absolute installation directory. Defaults to the native Program Files
+        directory's ClamAV folder, including in a 32-bit PowerShell session.
+    .PARAMETER SkipSignatureUpdate
+        Skip the initial FreshClam database download, for example when offline.
+        Also skips the scan prompt. Detection databases must be available before scanning.
     .EXAMPLE
-        Install-Clamav -InstallPath 'C:\Program Files\ClamAV'
+        Install-Clamav
+        Installs version 1.4.7, configures it, downloads detection databases,
+        and offers a one-time scan of Windows System32.
+    .EXAMPLE
+        Install-Clamav -InstallPath 'C:\Tools\ClamAV' -SkipSignatureUpdate
+        Uses a custom directory without downloading detection databases.
+    .EXAMPLE
+        Install-Clamav -WhatIf
+        Previews the operation without downloading or changing the system.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [ValidateNotNullOrEmpty()]
-        [string]$InstallPath = "$env:ProgramFiles\ClamAV"
+        [ValidateScript({ $_ -match '^[A-Za-z]:\\' -and $_ -notmatch '["\r\n]' })]
+        [string]$InstallPath = "$(if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles })\ClamAV",
+
+        [switch]$SkipSignatureUpdate
     )
 
-    if (-not $PSCmdlet.ShouldProcess($InstallPath, 'Configure ClamAV')) { return }
+    $version = '1.4.7'
+    $InstallPath = [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
+    if ($InstallPath -notmatch '^[A-Za-z]:\\') { throw 'Choose an installation folder, not the drive root.' }
+    $nativeArchitecture = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    $architecture = switch ($nativeArchitecture) {
+        'AMD64' { 'x64' }
+        'ARM64' { 'arm64' }
+        'x86'   { 'win32' }
+        default { throw "Unsupported Windows architecture '$nativeArchitecture'." }
+    }
+    $action = if ($SkipSignatureUpdate) { "Install and configure ClamAV $version ($architecture)" } else { "Install and configure ClamAV $version ($architecture), then update detection databases" }
+    if (-not $PSCmdlet.ShouldProcess($InstallPath, $action)) { return }
 
-    # Checks for admin privlage and previous installation of ClamAV
-    Invoke-HardeningOperation -OperationName 'Configure ClamAV' -ScriptBlock {
+    # The operation runner catches errors; continue only after a verified install.
+    $state = @{ Installed = $false }
+    $workPath = Join-Path $env:TEMP ("clamav-" + [guid]::NewGuid().ToString('N'))
+    Invoke-HardeningOperation -OperationName "Install ClamAV $version" -ScriptBlock {
         if (-not (Test-IsAdministrator)) { throw 'Run PowerShell as Administrator.' }
-        if (-not (Test-Path -LiteralPath (Join-Path $InstallPath 'clamscan.exe') -PathType Leaf)) {
-            throw "ClamAV was not found in '$InstallPath'. Install it first or specify -InstallPath."
+        New-Item -Path $workPath -ItemType Directory -ErrorAction Stop | Out-Null
+        $packageName = "clamav-$version.win.$architecture.msi"
+        $downloadUrl = "https://www.clamav.net/downloads/production/$packageName"
+        $installerPath = Join-Path $workPath $packageName
+        $installerLog = Join-Path $workPath 'install.log'
+        try {
+            Write-Status "Downloading $downloadUrl"
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            try {
+                Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
+            } catch {
+                $releaseUrl = "https://github.com/Cisco-Talos/clamav/releases/download/clamav-$version/$packageName"
+                Write-Status -Level Warning "clamav.net download failed; trying the official release: $releaseUrl"
+                Invoke-WebRequest -Uri $releaseUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
+            }
+
+            # ClamAV's CPack/WiX MSI uses INSTALL_ROOT for the destination directory.
+            $arguments = "/i `"$installerPath`" /qn /norestart /L*V `"$installerLog`" INSTALL_ROOT=`"$InstallPath`""
+            Write-Status "Installing ClamAV $version. MSI log: $installerLog"
+            $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+            if ($process.ExitCode -notin @(0, 3010)) {
+                throw "ClamAV MSI failed with exit code $($process.ExitCode). See $installerLog"
+            }
+            if ($process.ExitCode -eq 3010) {
+                Write-Status -Level Warning 'Installation requires a restart; automatic restart was deferred.'
+            }
+
+            $scanner = Join-Path $InstallPath 'clamscan.exe'
+            $updater = Join-Path $InstallPath 'freshclam.exe'
+            foreach ($executable in @($scanner, $updater)) {
+                if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+                    throw "Installer finished, but '$executable' was not found. See $installerLog"
+                }
+            }
+            $versionOutput = Join-Path $workPath 'version.txt'
+            $versionError = Join-Path $workPath 'version-error.txt'
+            $process = Start-Process -FilePath $scanner -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $versionOutput -RedirectStandardError $versionError -ErrorAction Stop
+            $installedVersion = Get-Content -LiteralPath $versionOutput -Raw -ErrorAction Stop
+            if ($process.ExitCode -ne 0 -or $installedVersion -notmatch '(?m)^ClamAV 1\.4\.7(?:/|\s|$)') {
+                throw "Could not verify ClamAV $version at '$InstallPath'. See $versionOutput and $versionError"
+            }
+            $state.Installed = $true
+        } finally {
+            # Keep diagnostic logs; remove only the downloaded package.
+            Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue
         }
+    }
+    if (-not $state.Installed) { return }
 
-        $InstallPath = (Get-Item -LiteralPath $InstallPath -ErrorAction Stop).FullName
+    # Configuration has its own operation entry. Stop if its runner reports failure.
+    $failuresBefore = $script:OperationResults.Failed
+    Initialize-ClamAVConfiguration -InstallPath $InstallPath -Confirm:$false
+    if ($script:OperationResults.Failed -gt $failuresBefore) { return }
 
-        # Validates both inputs before changing either configuration file
-        foreach ($name in @('freshclam', 'clamd')) {
-            $config = Join-Path $InstallPath "$name.conf"
-            $sample = Join-Path $InstallPath "conf_examples\$name.conf.sample"
-            if (-not (Test-Path -LiteralPath $config -PathType Leaf) -and
-                -not (Test-Path -LiteralPath $sample -PathType Leaf)) {
-                throw "Missing configuration and sample for '$name' in '$InstallPath'."
-            }
+    if ($SkipSignatureUpdate) {
+        Write-Status -Level Skip 'Initial detection database download skipped (-SkipSignatureUpdate).'
+        return
+    }
+
+    $failuresBefore = $script:OperationResults.Failed
+    Invoke-HardeningOperation -OperationName 'Update ClamAV detection databases' -ScriptBlock {
+        $databasePath = Join-Path $InstallPath 'database'
+        New-Item -Path $databasePath -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        $updateOutput = Join-Path $workPath 'freshclam-output.log'
+        $updateError = Join-Path $workPath 'freshclam-error.log'
+        $configPath = Join-Path $InstallPath 'freshclam.conf'
+        $arguments = "--config-file=`"$configPath`" --datadir=`"$databasePath`""
+        Write-Status 'Downloading or updating ClamAV detection databases.'
+        $process = Start-Process -FilePath (Join-Path $InstallPath 'freshclam.exe') -ArgumentList $arguments -WorkingDirectory $InstallPath -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $updateOutput -RedirectStandardError $updateError -ErrorAction Stop
+        if ($process.ExitCode -ne 0) {
+            throw "FreshClam failed with exit code $($process.ExitCode). See $updateOutput and $updateError"
         }
+        Write-Status "Detection databases are ready. Logs: $workPath"
+    }
+    if ($script:OperationResults.Failed -gt $failuresBefore) { return }
 
-        foreach ($name in @('freshclam', 'clamd')) {
-            $config = Join-Path $InstallPath "$name.conf"
-            if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
-                Copy-Item -LiteralPath (Join-Path $InstallPath "conf_examples\$name.conf.sample") -Destination $config -ErrorAction Stop
+    $scanPath = Join-Path $env:SystemRoot 'System32'
+    if ((Read-YesNo -Message "Run a one-time scan of '$scanPath' and its subfolders now? (y/n) ") -ne 'y') {
+        Write-Status -Level Skip 'One-time ClamAV scan skipped.'
+        return
+    }
+
+    Invoke-HardeningOperation -OperationName 'One-time ClamAV scan' -ScriptBlock {
+        $scanLog = Join-Path $workPath 'scan.log'
+        $scanOutput = Join-Path $workPath 'scan-output.log'
+        $scanError = Join-Path $workPath 'scan-error.log'
+        $databasePath = Join-Path $InstallPath 'database'
+        $arguments = "--recursive --infected --database=`"$databasePath`" --log=`"$scanLog`" `"$scanPath`""
+        Write-Status "Scanning '$scanPath'. This may take a while. Results: $scanLog"
+        $process = Start-Process -FilePath (Join-Path $InstallPath 'clamscan.exe') -ArgumentList $arguments -WorkingDirectory $InstallPath -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $scanOutput -RedirectStandardError $scanError -ErrorAction Stop
+        Get-Content -LiteralPath $scanOutput -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+        switch ($process.ExitCode) {
+            0 { Write-Status "Scan finished with no detections. Report: $scanLog" }
+            1 {
+                $message = "ClamAV detected potentially infected files. Review $scanLog. No files were removed."
+                Write-Status -Level Warning $message
+                $script:OperationResults.Warnings += $message
             }
-            $content = [System.IO.File]::ReadAllText($config)
-            $updated = $content -replace '(?m)^([ \t]*)Example[ \t]*\r?$', '${1}#Example'
-            if ($updated -cne $content) {
-                $backup = "$config.$([guid]::NewGuid().ToString('N')).bak"
-                Copy-Item -LiteralPath $config -Destination $backup -ErrorAction Stop
-                [System.IO.File]::WriteAllText($config, $updated, (New-Object System.Text.UTF8Encoding($false)))
-                Write-Status "Updated $config (backup: $backup)"
-            } else {
-                Write-Status "$config is already configured."
-            }
+            default { throw "ClamAV scan failed with exit code $($process.ExitCode). See $scanLog and $scanError" }
         }
     }
 }
-
-# Create a Scheduled Task for ClamAV to scan every 30 minutes
-# schtasks /create /tn "Clam_30min_scan" /tr "\"C:\Program Files\ClamAV\clamscan.exe\" -r -i --log=\"C:\temp\System_scan.log\" \"C:\Windows\System32\"" /sc minute /mo 30 /ru System /rl highest
-

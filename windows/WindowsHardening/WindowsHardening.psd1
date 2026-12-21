@@ -98,6 +98,7 @@
 
         # -- Public/Injects - Inject Scripts ---------------------------------------------
         'Set-Banner'
+        'Install-Clamav'
         'Initialize-ClamAVConfiguration'
         'Install-Wazuh'
 
