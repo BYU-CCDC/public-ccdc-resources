@@ -462,7 +462,7 @@ function install_splunk {
     if ($indexer) {
         Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
     } else {
-        Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 RECEIVING_INDEXER=`"$($ip):9997`" AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
+        Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
     }
 
     debug "Testing path at $SPLUNKDIR\bin\splunk.exe"
@@ -626,6 +626,11 @@ if (($machinePath -split ';') -notcontains $bin) {
     [Environment]::SetEnvironmentVariable("Path", "$machinePath;$bin", "Machine")
 }
 $env:Path += ";$bin"   # make it usable in the current session too
+
+# Configure the forwarder to send data to the Splunk indexer
+if (-not $indexer) {
+    & "$SPLUNKDIR\bin\splunk.exe" add forward-server "$($ip):9997" -auth "${SPLUNK_USERNAME}:${SPLUNK_PASSWORD}"
+}
 
 info "Restarting Splunk service..."
 Restart-Service $SPLUNK_SERVICE
