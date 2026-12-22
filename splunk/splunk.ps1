@@ -462,7 +462,7 @@ function install_splunk {
     if ($indexer) {
         Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
     } else {
-        Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
+        Start-Process msiexec.exe -ArgumentList "/i $installer_path SPLUNKUSERNAME=$SPLUNK_USERNAME SPLUNKPASSWORD=$script:SPLUNK_PASSWORD USE_LOCAL_SYSTEM=1 RECEIVING_INDEXER=`"$($ip):9997`" AGREETOLICENSE=yes LAUNCHSPLUNK=1 SERVICESTARTTYPE=auto /L*v splunk_log.txt /quiet" -Wait -NoNewWindow
     }
 
     debug "Testing path at $SPLUNKDIR\bin\splunk.exe"
@@ -547,6 +547,9 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 handle_args
+if (-not $indexer){
+    warning "If the Splunk indexer is not currently configured to receive input on port 9997, this script may hang."
+}
 install_splunk
 Write-Host
 
@@ -608,8 +611,8 @@ if ($script:WindowsVersion -eq "Windows 7" -or $script:WindowsVersion -eq "Windo
     }
 
     # Install Splunk Add-ons
-    install_app "Splunk Add-on for Microsoft Windows" "Splunk_TA_windows.spl" "$GITHUB_URL/splunk/windows/Splunk_TA_windows.spl"
     install_app "Splunk Add-on for Sysmon" "Splunk_TA_microsoft_sysmon.spl" "$GITHUB_URL/splunk/windows/Splunk_TA_microsoft_sysmon.spl"
+    install_app "Splunk Add-on for Microsoft Windows" "Splunk_TA_windows.spl" "$GITHUB_URL/splunk/windows/Splunk_TA_windows.spl"
     # TODO: install IIS add-on
 }
 
@@ -626,11 +629,6 @@ if (($machinePath -split ';') -notcontains $bin) {
     [Environment]::SetEnvironmentVariable("Path", "$machinePath;$bin", "Machine")
 }
 $env:Path += ";$bin"   # make it usable in the current session too
-
-# Configure the forwarder to send data to the Splunk indexer
-if (-not $indexer) {
-    & "$SPLUNKDIR\bin\splunk.exe" add forward-server "$($ip):9997" -auth "${SPLUNK_USERNAME}:${SPLUNK_PASSWORD}"
-}
 
 info "Restarting Splunk service..."
 Restart-Service $SPLUNK_SERVICE
