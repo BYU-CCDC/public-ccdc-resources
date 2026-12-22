@@ -1,34 +1,27 @@
 #!/bin/bash
 # integrity-plugin.sh
-# auditd plugin: when a monitored audit event completes,
-# diff each file named in that event against its baseline copy and
-# append the diff (plus who made the change) to the alert log.
+# Compare audited files against their baselines and append JSONL alerts.
 #
 # Install to: /usr/local/sbin/integrity-plugin.sh
-# Baselines: $CLEAN + <real path>, e.g. /root/clean/etc/ssh/sshd_config
+# Baselines mirror the original path under /root/clean.
+# Example: /etc/ssh/sshd_config -> /root/clean/etc/ssh/sshd_config
 
 CLEAN=/root/clean
 LOG=/var/log/integrity-alerts.jsonl
 
-# State is tracked per audit event serial number so that interleaved
-# events can't contaminate each other.
-#   paths[serial] = file paths seen in that event
-#   cwd[serial]   = working directory for relative PATH names
-#   hit[serial]   = 1 if the event carried a recognized file-change key
-#   who[serial]   = the SYSCALL line (auid, uid, exe, comm, ...)
-#   event_key[serial] = recognized audit key for the event
-#   last[file]    = hash of the last diff logged for that file (dedupe)
+# Track records by audit event serial so interleaved events stay separate.
+# last[file] is the hash of the last diff logged for that file.
 declare -A paths cwd hit who event_key last
 
 while read -r line; do
-  # Extract the event serial from msg=audit(timestamp:SERIAL)
+  # Extract the event serial from msg=audit(timestamp:SERIAL).
   s=${line#*msg=audit(}
   s=${s%%)*}
   s=${s##*:}
 
   case "$line" in
     type=PATH*)
-      # PATH names can be relative; resolve them later using this event's CWD.
+      # Resolve relative PATH names later using this event's CWD.
       p=${line#*name=}
       case "$p" in
         \"*) p=${p#\"}; p=${p%%\"*} ;;
@@ -49,7 +42,12 @@ while read -r line; do
         *key=\"integrity\"*) event_key[$s]=integrity ;;
         *key=\"CCDC_modify_ssh_config\"*) event_key[$s]=CCDC_modify_ssh_config ;;
         *key=\"CCDC_modify_ssh_user\"*) event_key[$s]=CCDC_modify_ssh_user ;;
-        *key=\"CCDC_modify_bashrc_user\"*) event_key[$s]=CCDC_modify_bashrc_user ;;
+        *key=\"CCDC_modify_profile\"*) event_key[$s]=CCDC_modify_profile ;;
+        *key=\"CCDC_modify_sudoers\"*) event_key[$s]=CCDC_modify_sudoers ;;
+        *key=\"CCDC_modify_systemd\"*) event_key[$s]=CCDC_modify_systemd ;;
+        *key=\"CCDC_modify_pamd\"*) event_key[$s]=CCDC_modify_pamd ;;
+        *key=\"CCDC_modify_passwd\"*) event_key[$s]=CCDC_modify_passwd ;;
+        *key=\"CCDC_modify_web\"*) event_key[$s]=CCDC_modify_web ;;
         *key=\"modprobe\"*) event_key[$s]=modprobe ;;
       esac
       if [ -n "${event_key[$s]}" ]; then
@@ -58,10 +56,9 @@ while read -r line; do
       fi ;;
 
     type=EOE*)
-      # End of event: everything for this serial has arrived.
+      # End of event: all records for this serial have arrived.
       if [ "${hit[$s]}" = 1 ]; then
         for f in ${paths[$s]}; do
-          # Resolve relative audit PATH names against the event's CWD.
           if [[ "$f" != /* ]]; then
             if [ -z "${cwd[$s]}" ]; then
               continue
@@ -73,11 +70,10 @@ while read -r line; do
           if [ -f "$CLEAN$f" ]; then
             d=$(diff -u "$CLEAN$f" "$f" 2>&1)
             if [ -z "$d" ]; then
-              # File matches baseline again: forget its last hash.
+              # The file matches its baseline again.
               unset "last[$f]"
             else
               h=$(echo "$d" | sha256sum)
-              # Log only if this diff differs from the last one logged.
               if [ "${last[$f]}" != "$h" ]; then
                 last[$f]=$h
                 syscall=${who[$s]}
@@ -89,6 +85,7 @@ while read -r line; do
                 ppid=$(sed -n 's/.*[[:space:]]ppid=\([^[:space:]]*\).*/\1/p' <<< "$syscall")
                 comm=$(sed -n 's/.*[[:space:]]comm=\"\([^\"]*\)\".*/\1/p' <<< "$syscall")
                 exe=$(sed -n 's/.*[[:space:]]exe=\"\([^\"]*\)\".*/\1/p' <<< "$syscall")
+
                 actor_id=$auid
                 if [ -z "$actor_id" ] || [ "$actor_id" = 4294967295 ] || [ "$actor_id" = unset ]; then
                   actor_id=$uid
