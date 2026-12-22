@@ -861,6 +861,51 @@ function final_restart_splunk {
     echo
 }
 
+function setup_integrity_forwarding {
+    local plugin=/usr/local/sbin/integrity-plugin.sh
+    local config=/etc/audit/plugins.d/integrity.conf
+    local alerts=/var/log/integrity-alerts.jsonl
+    local plugin_tmp
+
+    if [[ ! -x /usr/bin/python3 ]]; then
+        install_package python3 || return 1
+    fi
+
+    plugin_tmp=$(mktemp) || return 1
+    if ! download_or_local "$GITHUB_URL/log/auditd/integrity-plugin.sh" "$plugin_tmp" ||
+       [[ $(head -n 1 "$plugin_tmp") != '#!/bin/bash' ]] ||
+       ! bash -n "$plugin_tmp" ||
+       ! install -o root -g root -m 0750 "$plugin_tmp" "$plugin"; then
+        rm -f -- "$plugin_tmp"
+        log_error "Failed to download or install the integrity plugin"
+        return 1
+    fi
+    rm -f -- "$plugin_tmp"
+
+    # Create the log before registering the monitor. Preserve existing alerts.
+    if [[ ! -e "$alerts" ]]; then
+        install -o root -g root -m 0640 /dev/null "$alerts" || return 1
+    fi
+    setfacl -m "u:${SPLUNK_USERNAME}:r" "$alerts" || return 1
+
+    cat > "$config" <<'EOF' || return 1
+active = yes
+direction = out
+path = /usr/local/sbin/integrity-plugin.sh
+type = always
+format = string
+EOF
+    chown root:root "$config" || return 1
+    chmod 0640 "$config" || return 1
+
+    service auditd restart || return 1
+
+    sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" \
+        add monitor "$alerts" -index nix -sourcetype integrity_json || return 1
+
+    log_info "Configured Splunk monitoring for $alerts"
+}
+
 function install_additional_logging {
     print_banner "Installing Additional Logging Sources"
     log_info "Installing:"
@@ -876,6 +921,13 @@ function install_additional_logging {
         log_error "Auditd failed to install; please rerun ./auditd.sh later"
     else
         AUDITD_SUCCESSFUL=true
+
+        if [[ "$INDEXER" != true ]]; then
+            if ! setup_integrity_forwarding; then
+                log_error "Failed to set up integrity forwarding"
+                exit 1
+            fi
+        fi
     fi
     # Give splunk group read permissions to audit logs
     # TODO: switch to splunk group instead of splunk user
