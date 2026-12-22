@@ -528,7 +528,7 @@ function install_app {
     )
     info "Installing $name..."
     download $url "$pwd\$filename"
-    & "$SPLUNKDIR\bin\splunk.exe" install app "$pwd\$filename" -update 1
+    & "$SPLUNKDIR\bin\splunk.exe" install app "$pwd\$filename"
 
     $app_folder = [System.IO.Path]::GetFileNameWithoutExtension($filename)
     $app_path = Join-Path $SPLUNKDIR "etc\apps\$app_folder"
