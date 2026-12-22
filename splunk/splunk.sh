@@ -867,8 +867,6 @@ function setup_integrity_forwarding {
     local alerts=/var/log/integrity-alerts.jsonl
     local plugin_tmp
 
-    install -d -o root -g root -m 0755 /root/clean || return 1
-
     if [[ ! -x /usr/bin/python3 ]]; then
         install_package python3 || return 1
     fi
@@ -883,6 +881,43 @@ function setup_integrity_forwarding {
         return 1
     fi
     rm -f -- "$plugin_tmp"
+
+    # Add host-specific SSH, web, and custom audit watch files to this list.
+    local file
+    local baseline_files=(
+        /etc/ssh/sshd_config
+        /etc/ssh/sshd_config.d/*.conf
+        /etc/profile
+        /etc/profile.d/*.sh
+        /etc/sudoers
+        /etc/sudoers.d/*
+        /etc/systemd/system/*.{service,timer,socket,path}
+        /etc/systemd/system/*.d/*.conf
+        /etc/pam.d/*
+        /etc/passwd
+        /etc/modprobe.conf
+        /etc/modprobe.d/*.conf
+        # /home/admin/.ssh/authorized_keys
+        # /var/www/html/index.html
+        # /etc/example.conf
+    )
+
+    if [[ -L /root/clean ]] || ! install -d -o root -g root -m 0755 /root/clean; then
+        log_error "Could not create /root/clean for integrity baselines"
+        return 1
+    fi
+
+    for file in "${baseline_files[@]}"; do
+        # Skip missing files, paths the plugin cannot use, and existing baselines.
+        [[ -f "$file" && "$file" == /* && "$file" != *[[:space:]]* ]] || continue
+        [[ $(realpath -e -- "$file") == "$file" ]] || continue
+        [[ ! -e "/root/clean$file" && ! -L "/root/clean$file" ]] || continue
+
+        if ! (cd / && cp -p --parents -- "${file#/}" /root/clean/); then
+            log_error "Could not save an integrity baseline for $file"
+            return 1
+        fi
+    done
 
     # Create the log before registering the monitor. Preserve existing alerts.
     if [[ ! -e "$alerts" ]]; then
