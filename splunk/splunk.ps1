@@ -277,7 +277,7 @@ function detect_version {
                 "Windows 8" = $7_3_9_x64
                 "Windows Server 2012" = $9_1_6_x64
                 "Windows Server 2012 R2" = $9_1_6_x64
-                "Windows Server 2016" = $10_0_2_x64
+                "Windows Server 2016" = $9_2_11_x64
                 "Windows 10" = $uf_x64
                 "Windows 11" = $uf_x64
                 "Windows Server 2019" = $uf_x64
@@ -294,7 +294,7 @@ function detect_version {
                 "Windows 8" = $7_3_9_x86
                 "Windows Server 2012" = $9_1_6_x86
                 "Windows Server 2012 R2" = $9_1_6_x86
-                "Windows Server 2016" = $10_0_2_x86
+                "Windows Server 2016" = $uf_x86
                 "Windows 10" = $uf_x86
                 "Windows 11" = $uf_x86
                 "Windows Server 2019" = $uf_x86
