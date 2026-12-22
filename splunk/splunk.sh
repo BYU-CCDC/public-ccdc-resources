@@ -867,6 +867,8 @@ function setup_integrity_forwarding {
     local alerts=/var/log/integrity-alerts.jsonl
     local plugin_tmp
 
+    install -d -o root -g root -m 0755 /root/clean || return 1
+
     if [[ ! -x /usr/bin/python3 ]]; then
         install_package python3 || return 1
     fi
