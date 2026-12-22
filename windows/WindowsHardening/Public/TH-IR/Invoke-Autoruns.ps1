@@ -255,6 +255,54 @@ function Invoke-Autoruns {
         return $Path
     }
 
+        function Test-AutorunsAdminGrant {
+        param (
+            [Parameter(Mandatory = $true)]
+            [System.Security.Principal.SecurityIdentifier]$Sid
+        )
+
+        # Verify the current user's elevated administrator membership
+
+        $Caller = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+
+        try {
+            if ($Caller.User.Value -eq $Sid.Value) {
+                $Principal = [System.Security.Principal.WindowsPrincipal]::new(
+                    $Caller
+                )
+
+                return $Principal.IsInRole(
+                    [System.Security.Principal.WindowsBuiltInRole]::Administrator
+                )
+            }
+        }
+        finally {
+            $Caller.Dispose()
+        }
+
+        # Verify other individual administrators through group membership
+
+        try {
+            $Members = Microsoft.PowerShell.LocalAccounts\Get-LocalGroupMember `
+                -SID 'S-1-5-32-544' `
+                -ErrorAction Stop
+
+            foreach ($Member in $Members) {
+                if (
+                    $Member.ObjectClass -eq 'User' -and
+                    $Member.SID.Value -eq $Sid.Value
+                ) {
+                    return $true
+                }
+            }
+        }
+        catch {
+            throw "Cannot verify administrator membership for SID '$Sid'. $($_.Exception.Message)"
+        }
+
+        return $false
+    }
+
     function Initialize-AutorunsStorage {
         param (
             [Parameter(Mandatory = $true)]
@@ -474,7 +522,10 @@ function Invoke-Autoruns {
                     throw "Unexpected Deny rule at '$ValidationPath'. SID: $($Rule.IdentityReference.Value)."
                 }
 
-                if ($Rule.IdentityReference.Value -notin $AllowedSIDs) {
+                if (
+                    $Rule.IdentityReference.Value -notin $AllowedSIDs -and
+                    -not (Test-AutorunsAdminGrant -Sid $Rule.IdentityReference)
+                ) {
                     throw "Unauthorized baseline directory access at '$ValidationPath'. SID: $($Rule.IdentityReference.Value)."
                 }
             }
@@ -561,8 +612,10 @@ function Invoke-Autoruns {
             if ($Rule.AccessControlType -eq 'Deny') {
                 throw "Unexpected Deny rule at '$Path'. SID: $($Rule.IdentityReference.Value)."
             }
-
-            if ($Rule.IdentityReference.Value -notin $AllowedSIDs) {
+            if (
+                $Rule.IdentityReference.Value -notin $AllowedSIDs -and
+                -not (Test-AutorunsAdminGrant -Sid $Rule.IdentityReference)
+            ) {
                 throw "Unauthorized file access at '$Path'. SID: $($Rule.IdentityReference.Value)."
             }
         }
