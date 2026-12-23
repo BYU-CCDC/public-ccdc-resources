@@ -5,9 +5,11 @@ function Install-Clamav {
     .SYNOPSIS
         Downloads and installs ClamAV 1.4.7, configures it, and updates signatures.
     .DESCRIPTION
-        Uses the official Windows MSI for the operating system's architecture.
+        Uses the official portable Windows ZIP for the operating system's architecture.
         Tries clamav.net first, then Cisco Talos's matching GitHub release.
-        Installs without restarting Windows and verifies version 1.4.7. Prepares
+        Uses curl.exe with a progress bar when installed, otherwise Invoke-WebRequest.
+        Extracts and copies the files to InstallPath and verifies version 1.4.7.
+        Does not use Windows Installer or register an installed application. Prepares
         freshclam.conf and clamd.conf while preserving existing settings, then
         runs FreshClam once to download detection databases. After a successful
         update, asks y/n whether to scan Windows System32 and its subfolders once.
@@ -58,37 +60,58 @@ function Install-Clamav {
     Invoke-HardeningOperation -OperationName "Install ClamAV $version" -ScriptBlock {
         if (-not (Test-IsAdministrator)) { throw 'Run PowerShell as Administrator.' }
         New-Item -Path $workPath -ItemType Directory -ErrorAction Stop | Out-Null
-        $packageName = "clamav-$version.win.$architecture.msi"
+        $packageName = "clamav-$version.win.$architecture.zip"
         $downloadUrl = "https://www.clamav.net/downloads/production/$packageName"
-        $installerPath = Join-Path $workPath $packageName
-        $installerLog = Join-Path $workPath 'install.log'
+        $archivePath = Join-Path $workPath $packageName
+        $extractPath = Join-Path $workPath 'extracted'
+        $previousProgressPreference = $ProgressPreference
         try {
             Write-Status "Downloading $downloadUrl"
+            # Show download progress, then restore the caller's preference in finally.
+            $ProgressPreference = 'Continue'
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            # Checks for curl.exe. If the version is too old it defaults to iwr
+            # Application excludes PowerShell's curl alias and any same-named functions.
+            $curlCommand = Get-Command -Name 'curl.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($curlCommand) {
+                Write-Status "Using curl.exe: $($curlCommand.Path)"
+            } else {
+                Write-Status 'curl.exe was not found; using Invoke-WebRequest.'
+            }
+            $downloadArchive = {
+                param([string]$Uri)
+                if ($curlCommand) {
+                    & $curlCommand.Path --fail --location --progress-bar --output $archivePath $Uri
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "curl.exe download failed with exit code $LASTEXITCODE for $Uri"
+                    }
+                } else {
+                    Invoke-WebRequest -Uri $Uri -OutFile $archivePath -UseBasicParsing -ErrorAction Stop
+                }
+            }
             try {
-                Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
+                & $downloadArchive -Uri $downloadUrl
             } catch {
                 $releaseUrl = "https://github.com/Cisco-Talos/clamav/releases/download/clamav-$version/$packageName"
                 Write-Status -Level Warning "clamav.net download failed; trying the official release: $releaseUrl"
-                Invoke-WebRequest -Uri $releaseUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
+                & $downloadArchive -Uri $releaseUrl
             }
 
-            # ClamAV's CPack/WiX MSI uses INSTALL_ROOT for the destination directory.
-            $arguments = "/i `"$installerPath`" /qn /norestart /L*V `"$installerLog`" INSTALL_ROOT=`"$InstallPath`""
-            Write-Status "Installing ClamAV $version. MSI log: $installerLog"
-            $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
-            if ($process.ExitCode -notin @(0, 3010)) {
-                throw "ClamAV MSI failed with exit code $($process.ExitCode). See $installerLog"
+            Write-Status "Extracting ClamAV $version"
+            Expand-Archive -LiteralPath $archivePath -DestinationPath $extractPath -ErrorAction Stop
+            # CPack releases may have a top-level folder; also accept a flat ZIP.
+            $payloadPath = $extractPath
+            if (-not (Test-Path -LiteralPath (Join-Path $payloadPath 'clamscan.exe') -PathType Leaf)) {
+                $payloadFolders = @(Get-ChildItem -LiteralPath $extractPath -Directory -ErrorAction Stop |
+                    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'clamscan.exe') -PathType Leaf })
+                if ($payloadFolders.Count -ne 1) { throw 'The ClamAV ZIP does not contain a single recognizable installation.' }
+                $payloadPath = $payloadFolders[0].FullName
             }
-            if ($process.ExitCode -eq 3010) {
-                Write-Status -Level Warning 'Installation requires a restart; automatic restart was deferred.'
-            }
-
-            $scanner = Join-Path $InstallPath 'clamscan.exe'
-            $updater = Join-Path $InstallPath 'freshclam.exe'
+            $scanner = Join-Path $payloadPath 'clamscan.exe'
+            $updater = Join-Path $payloadPath 'freshclam.exe'
             foreach ($executable in @($scanner, $updater)) {
                 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-                    throw "Installer finished, but '$executable' was not found. See $installerLog"
+                    throw "Required executable '$executable' was not found in the ClamAV ZIP."
                 }
             }
             $versionOutput = Join-Path $workPath 'version.txt'
@@ -96,12 +119,27 @@ function Install-Clamav {
             $process = Start-Process -FilePath $scanner -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $versionOutput -RedirectStandardError $versionError -ErrorAction Stop
             $installedVersion = Get-Content -LiteralPath $versionOutput -Raw -ErrorAction Stop
             if ($process.ExitCode -ne 0 -or $installedVersion -notmatch '(?m)^ClamAV 1\.4\.7(?:/|\s|$)') {
-                throw "Could not verify ClamAV $version at '$InstallPath'. See $versionOutput and $versionError"
+                throw "Could not verify ClamAV $version in the extracted ZIP. See $versionOutput and $versionError"
+            }
+            Write-Status "Copying ClamAV $version to '$InstallPath'"
+            New-Item -Path $InstallPath -ItemType Directory -Force -ErrorAction Stop | Out-Null
+            foreach ($item in Get-ChildItem -LiteralPath $payloadPath -Force -ErrorAction Stop) {
+                # Preserve local configuration and databases if an archive includes them.
+                if ($item.Name -in @('freshclam.conf', 'clamd.conf', 'database')) { continue }
+                Copy-Item -LiteralPath $item.FullName -Destination $InstallPath -Recurse -Force -ErrorAction Stop
             }
             $state.Installed = $true
         } finally {
-            # Keep diagnostic logs; remove only the downloaded package.
-            Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue
+            $ProgressPreference = $previousProgressPreference
+            # Keep diagnostic logs; remove the downloaded ZIP and extracted staging files.
+            Remove-Item -LiteralPath $archivePath -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $extractPath -PathType Container) {
+                $resolvedExtractPath = (Resolve-Path -LiteralPath $extractPath).Path
+                $expectedExtractPath = Join-Path ([IO.Path]::GetFullPath($workPath)) 'extracted'
+                if ($resolvedExtractPath -eq $expectedExtractPath) {
+                    Remove-Item -LiteralPath $resolvedExtractPath -Recurse -Force -ErrorAction SilentlyContinue
+                }
+            }
         }
     }
     if (-not $state.Installed) { return }
