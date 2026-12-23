@@ -17,8 +17,9 @@
           9. Remove-RemoteManagement
          10. Disable-UnusedNetworkProtocols
          11. Install-Splunk                - unless -SkipSplunk
-         12. Create-CCDCUsers               - unless -SkipPasswordChange
-         13. Set-RestrictedExecutionPolicy - machine-wide Restricted
+         12. Install-Fibratus              - unless -SkipFibratus
+         13. Create-CCDCUsers               - unless -SkipPasswordChange
+         14. Set-RestrictedExecutionPolicy - machine-wide Restricted
 
         Each step is wrapped in Invoke-HardeningOperation, so one failure is counted and
         reported without stopping the rest. Ends with the operation summary.
@@ -70,6 +71,8 @@
         Splunk server IP. If omitted (and -SkipSplunk is not set), prompts for it.
     .PARAMETER SkipSplunk
         Skip the Splunk installation step (no prompt).
+    .PARAMETER SkipFibratus
+        Skip installing Fibratus and the ccdc_hunt filament.
     .EXAMPLE
         Invoke-WindowsHardening -SaltPhrase 'a long passphrase' -SkipSplunk -NoPrompt
         # Full run with no prompts.
@@ -111,7 +114,9 @@
 
         [string]$SplunkIP,
 
-        [switch]$SkipSplunk
+        [switch]$SkipSplunk,
+
+        [switch]$SkipFibratus
     )
 
     if ($SkipRDP -and $DisableRDP) {
@@ -210,23 +215,23 @@
         Write-Status -Level Skip "Firewall configuration and firewall rule changes will be skipped (-SkipFirewall)"
     }
 
-    Write-Banner "Step 1/13: Change Administrator password" -Style Inline -Log
+    Write-Banner "Step 1/14: Change Administrator password" -Style Inline -Log
     if ($SkipPasswordChange) {
         Write-Status -Level Skip "Administrator password change skipped (-SkipPasswordChange)"
     } else {
-        $script:NextStepLabel = 'Full Run 1/13'
+        $script:NextStepLabel = 'Full Run 1/14'
         Set-AdministratorPassword -SaltPhrase $SaltPhrase
     }
 
-    Write-Banner "Step 2/13: Remove unauthorized administrators" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 2/13'
+    Write-Banner "Step 2/14: Remove unauthorized administrators" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 2/14'
     Remove-AdminUsers
 
-    Write-Banner "Step 3/13: Rotate existing user passwords" -Style Inline -Log
+    Write-Banner "Step 3/14: Rotate existing user passwords" -Style Inline -Log
     if ($SkipPasswordChange) {
         Write-Status -Level Skip "Existing-user password rotation skipped (-SkipPasswordChange)"
     } else {
-        $script:NextStepLabel = 'Full Run 3/13'
+        $script:NextStepLabel = 'Full Run 3/14'
         Set-ZuluPassword -SaltPhrase $SaltPhrase
     }
 
@@ -256,24 +261,24 @@
         }
     }
 
-    Write-Banner "Step 4/13: Configure firewall" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 4/13'
+    Write-Banner "Step 4/14: Configure firewall" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 4/14'
     if ($SkipFirewall) {
         Write-Status -Level Skip "Firewall configuration skipped (-SkipFirewall)"
     } else {
         Set-FirewallConfiguration -NonInteractive -Prompt:(-not $NoPrompt) -FirewallPorts $ports -AdditionalPorts $extraPorts -PreserveManagementPort:$SkipWinRM
     }
 
-    Write-Banner "Step 5/13: Mitigate ZeroLogon" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 5/13'
+    Write-Banner "Step 5/14: Mitigate ZeroLogon" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 5/14'
     if ($SkipFirewall) {
         Write-Status -Level Skip "ZeroLogon firewall rule changes skipped (-SkipFirewall)"
     } else {
         Mitigate-ZeroLogon
     }
 
-    Write-Banner "Step 6/13: Mitigate EternalBlue (SMBv1)" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 6/13'
+    Write-Banner "Step 6/14: Mitigate EternalBlue (SMBv1)" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 6/14'
     Mitigate-EternalBlue
 
     # This decision follows firewall and SMB changes. A skilled operator should
@@ -298,51 +303,59 @@
         }
     }
 
-    Write-Banner "Step 7/13: Apply RDP user choice" -Style Inline -Log
+    Write-Banner "Step 7/14: Apply RDP user choice" -Style Inline -Log
     if ($SkipRDP) {
         Write-Status -Level Skip "RDP group reset skipped (-SkipRDP); RDP stays enabled"
     } else {
-        $script:NextStepLabel = 'Full Run 7/13'
+        $script:NextStepLabel = 'Full Run 7/14'
         Remove-RDPUsers
     }
 
-    Write-Banner "Step 8/13: Protect credentials from Mimikatz" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 8/13'
+    Write-Banner "Step 8/14: Protect credentials from Mimikatz" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 8/14'
     Protect-Mimikatz
 
-    Write-Banner "Step 9/13: Remove remote management services" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 9/13'
+    Write-Banner "Step 9/14: Remove remote management services" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 9/14'
     $remoteManagementArgs = @{}
     if ($SkipWinRM) { $remoteManagementArgs.SkipWinRM = $true }
     if ($SkipRDP) { $remoteManagementArgs.SkipRDP = $true }
     if ($SkipFirewall) { $remoteManagementArgs.SkipFirewallRules = $true }
     Remove-RemoteManagement @remoteManagementArgs
 
-    Write-Banner "Step 10/13: Disable unused network protocols" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 10/13'
+    Write-Banner "Step 10/14: Disable unused network protocols" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 10/14'
     Disable-UnusedNetworkProtocols
 
-    Write-Banner "Step 11/13: Configuring Splunk" -Style Inline -Log
+    Write-Banner "Step 11/14: Configuring Splunk" -Style Inline -Log
     if ($SkipSplunk) {
         Write-Status -Level Skip "Splunk configuration skipped (-SkipSplunk)" -LogMessage "Splunk configuration skipped per -SkipSplunk"
     } else {
-        $script:NextStepLabel = 'Full Run 11/13'
+        $script:NextStepLabel = 'Full Run 11/14'
         if ([string]::IsNullOrEmpty($SplunkIP)) {
             $SplunkIP = Read-HostAddress -Prompt "Splunk server IP"
         }
         Install-Splunk -IP $SplunkIP
     }
 
-    Write-Banner "Step 12/13: Creating CCDC competition accounts" -Style Inline -Log
+    Write-Banner "Step 12/14: Installing Fibratus" -Style Inline -Log
+    if ($SkipFibratus) {
+        Write-Status -Level Skip "Fibratus installation skipped (-SkipFibratus)"
+    } else {
+        $script:NextStepLabel = 'Full Run 12/14'
+        Install-Fibratus
+    }
+
+    Write-Banner "Step 13/14: Creating CCDC competition accounts" -Style Inline -Log
     if (-not $SkipPasswordChange) {
-        $script:NextStepLabel = 'Full Run 12/13'
+        $script:NextStepLabel = 'Full Run 13/14'
         Create-CCDCUsers -SaltPhrase $SaltPhrase
     } else {
         Write-Status -Level Skip "CCDC account creation skipped (-SkipPasswordChange)"
     }
 
-    Write-Banner "Step 13/13: Setting Execution Policy to Restricted" -Style Inline -Log
-    $script:NextStepLabel = 'Full Run 13/13'
+    Write-Banner "Step 14/14: Setting Execution Policy to Restricted" -Style Inline -Log
+    $script:NextStepLabel = 'Full Run 14/14'
     Set-RestrictedExecutionPolicy
 
     Write-Host ""

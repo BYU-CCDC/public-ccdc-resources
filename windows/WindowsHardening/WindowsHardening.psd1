@@ -63,6 +63,9 @@
         # -- Public/TH-IR/ ----------------------------------------------------
         'Install-Splunk'
         'Enable-AdvancedAuditing'
+        'Install-Fibratus'
+        'Start-FibratusHunt'
+        'Get-FibratusCase'
 
         # -- Public/Patching/ ------------------------------------------------
         'Install-EternalBluePatch'
@@ -103,7 +106,6 @@
         'Restore-LSAValues'
         'Restore-RegistrySecurityValues'
         'Install-NXLog'
-        'Install-Fibratus'
     )
 
     AliasesToExport = @()
