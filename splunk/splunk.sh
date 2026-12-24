@@ -1001,10 +1001,19 @@ EOF
     install_integrity_selinux_policy || return 1
     service auditd restart || return 1
 
-    sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" \
-        add monitor "$alerts" -index nix -sourcetype integrity_json || return 1
+    local inputs
+    if ! inputs=$(sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" btool inputs list); then
+        log_error "Could not inspect the Splunk input configuration"
+        return 1
+    fi
 
-    log_info "Configured Splunk monitoring for $alerts"
+    if grep -Fxq -- "[monitor://$alerts]" <<< "$inputs"; then
+        log_info "Reusing the existing Splunk monitor for $alerts"
+    else
+        sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" \
+            add monitor "$alerts" -index nix -sourcetype integrity_json || return 1
+        log_info "Configured Splunk monitoring for $alerts"
+    fi
 
     local integrity_status=0
     check_integrity_alert || integrity_status=$?
