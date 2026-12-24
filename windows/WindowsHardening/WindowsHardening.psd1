@@ -84,6 +84,12 @@
         'ConvertTo-PortList'
         'Test-HostAddress'
 
+        # -- Public/Injects - Inject Scripts ---------------------------------------------
+        'Set-Banner'
+        'Install-Clamav'
+        'Initialize-ClamAVConfiguration'
+        'Install-Wazuh'
+
         # -- Dev/ - experimental ---------------------------------------------
         'Install-HardeningKitty'
     )
