@@ -19,7 +19,10 @@ CURRENT_PATH=$(readlink -f "$0" 2>/dev/null || realpath "$0" 2>/dev/null || echo
 
 if [ "$CURRENT_PATH" != "$INSTALL_PATH" ]; then
     mkdir -p /usr/local/sbin
-    cp "$CURRENT_PATH" "$INSTALL_PATH"
+    cp "$CURRENT_PATH" "$INSTALL_PATH" || {
+        echo "Error: couldn't install. Save this script to a file and run it from there." >&2
+        exit 1
+    }
 fi
 chmod 755 "$INSTALL_PATH"
 
@@ -27,7 +30,7 @@ chmod 755 "$INSTALL_PATH"
 ensure_cron_running() {
     if command -v systemctl >/dev/null 2>&1; then
         for svc in cron crond cronie; do
-            if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 || [ -f "/lib/systemd/system/${svc}.service" ] || [ -f "/usr/lib/systemd/system/${svc}.service" ]; then
+            if systemctl cat "${svc}.service" >/dev/null 2>&1; then
                 systemctl enable --now "$svc" >/dev/null 2>&1
                 break
             fi
@@ -66,9 +69,18 @@ broadcast_alert() {
     banner=$(printf "\n\007Broadcast message from CCDC_Disk_Monitor@%s (%s):\n\n%s\n\n" "$host" "$now" "$msg")
 
     sent_pts=0
+    has_timeout=0
+    if command -v timeout >/dev/null 2>&1; then
+        has_timeout=1
+    fi
+
     for pts in /dev/pts/[0-9]* /dev/tty[1-9]; do
         if [ -c "$pts" ] && [ -w "$pts" ]; then
-            printf "%s" "$banner" > "$pts" 2>/dev/null &
+            if [ "$has_timeout" -eq 1 ]; then
+                timeout 2 sh -c 'printf "%s" "$1" > "$2"' _ "$banner" "$pts" 2>/dev/null &
+            else
+                printf "%s" "$banner" > "$pts" 2>/dev/null &
+            fi
             sent_pts=1
         fi
     done
