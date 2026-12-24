@@ -1,40 +1,13 @@
 #Requires -Version 5.1
 
-# Read-Choice.ps1 - Numbered/keyed prompt for menus, sub-menus, and lists (one or many answers).
+# Read-Choice.ps1 - Numbered/keyed prompt for menus and lists.
 
 function Read-Choice {
-    <#
-    .SYNOPSIS
-        Shows a list of options and reads one or more choices.
-    .DESCRIPTION
-        Each option is a string or a hashtable with:
-          Key      - what the user types (default: its 1-based position)
-          Label    - text shown next to the key (required for hashtables)
-          Value    - what is returned (default: Key)
-          Section  - optional header; printed when it changes from the previous option
-          Hidden   - $true: not listed, but its key (and ranges) can still be typed
-
-        Input:
-          - A key selects that option (case-insensitive).
-          - With -Multiple: several keys separated by commas or spaces, and ranges such
-            as 5-8, which select every listed option whose key is a number in that range.
-          - With -AllowCustom: a value that is not a key is passed through -ValidateCustom
-            (if given) and returned as-is; -ValidateCustom may return a normalized value or
-            throw to reject it.
-          - Enter with -Default returns the defaults; Enter with -AllowEmpty (and no
-            defaults) returns an empty selection; Q with -AllowQuit returns $null.
-        Invalid input is reported and the prompt repeats.
-
-        Returns a single value, or an array with -Multiple (in the order typed, no
-        duplicates).
-    .EXAMPLE
-        Read-Choice -Prompt "Protocol" -Options 'TCP', 'UDP', 'Both' -Default 'TCP'
-    .EXAMPLE
-        $ports = Read-Choice -Prompt "Ports" -Multiple -AllowCustom -Options @(
-            @{ Key = '53'; Label = 'DNS'; Value = 53 }
-            @{ Key = '389'; Label = 'LDAP'; Value = 389 }
-        ) -ValidateCustom { param($v) (ConvertTo-PortList -Ports $v)[0] }
-    #>
+    # Shows options and reads one choice (or several with -Multiple). Options are strings or hashtables:
+    # Key (typed; default = position), Label, Value (returned; default = Key), Section (header printed when it
+    # changes), Hidden (not listed, still typeable). -Multiple accepts "1,3 5-8" (ranges select numeric keys);
+    # -AllowCustom passes unlisted input through -ValidateCustom (may normalise or throw); -AllowEmpty returns
+    # an empty selection on Enter; -Default keys are selected on Enter (marked *); -AllowQuit: Q returns $null. Bad input re-prompts.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
@@ -56,12 +29,14 @@ function Read-Choice {
         # With -Multiple: Enter (and no -Default) returns an empty array instead of re-prompting.
         [switch]$AllowEmpty,
 
-        # Replaces the generated input hint ("one or more, e.g. ...") shown under the list.
+        # Replaces the generated input hint shown under the list.
         [string]$Hint,
 
         [switch]$AllowQuit,
 
-        [string]$QuitLabel = 'Cancel'
+        [string]$QuitLabel = 'Cancel',
+
+        [object]$State = $null
     )
 
     # -- Normalize options ---------------------------------------------------
@@ -89,14 +64,14 @@ function Read-Choice {
     foreach ($item in $items) { $byKey[$item.Key.ToUpper()] = $item }
 
     # -- Display -------------------------------------------------------------
-    if ($Title) { Write-Banner $Title -Style Inline -Color Green }
+    if ($Title) { Write-Banner $Title -Style Inline -Color Green -State $State }
     $shown = @($items | Where-Object { -not $_.Hidden })
     $keyWidth = ($shown | ForEach-Object { $_.Key.Length } | Measure-Object -Maximum).Maximum
     if ($AllowQuit -and $keyWidth -lt 1) { $keyWidth = 1 }
     $currentSection = $null
     foreach ($item in $shown) {
         if ($item.Section -and $item.Section -ne $currentSection) {
-            Write-Banner $item.Section -Style Inline
+            Write-Banner $item.Section -Style Inline -State $State
             $currentSection = $item.Section
         }
         $marker = if ($Default -contains $item.Key) { ' *' } else { '' }
@@ -107,15 +82,7 @@ function Read-Choice {
     }
 
     $hints = @()
-    if ($Hint) {
-        $hints += $Hint
-    } elseif ($Multiple) {
-        # Example built from the real keys, e.g. "1,3,5-7" for a menu or "22,53,67-80" for ports.
-        $numericKeys = @($shown | Where-Object { $_.Key -match '^\d+$' } | ForEach-Object { $_.Key })
-        $example = if ($numericKeys.Count -ge 7) { "$($numericKeys[0]),$($numericKeys[2]),$($numericKeys[4])-$($numericKeys[6])" }
-                   elseif ($numericKeys.Count -ge 2) { "$($numericKeys[0]),$($numericKeys[1])" }
-        $hints += if ($example) { "one or more, e.g. $example" } else { 'one or more, separated by commas' }
-    }
+    if ($Hint) { $hints += $Hint } elseif ($Multiple) { $hints += 'one or more, separated by commas; ranges like 5-8' }
     if ($AllowCustom -and $shown.Count -gt 0) { $hints += 'or type values not listed' }
     if ($Default) { $hints += "Enter = defaults (*)" }
     elseif ($AllowEmpty -and $Multiple) { $hints += 'Enter = none' }
@@ -175,9 +142,7 @@ function Read-Choice {
             continue
         }
 
-        # De-duplicate, keeping the order typed.
-        $seen = @{}
-        $unique = @($result | Where-Object { $k = "$_"; if ($seen.ContainsKey($k)) { $false } else { $seen[$k] = $true; $true } })
+        $unique = @($result | Select-Object -Unique)
 
         if ($Multiple) { return ,$unique }
         return $unique[0]
