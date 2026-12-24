@@ -907,7 +907,7 @@ function check_integrity_alert {
     original_size=$(stat -c %s -- "$config") || return 1
     marker="integrity-test-$(date +%s%N)"
     printf -v comment '\n# %s\n' "$marker"
-    printf '%s' "$comment" >> "$config" || return 1
+    printf '%s' "$comment" | tee -a -- "$config" >/dev/null || return 1
 
     sleep 3
     if grep -Fq -- "$marker" "$alerts"; then
