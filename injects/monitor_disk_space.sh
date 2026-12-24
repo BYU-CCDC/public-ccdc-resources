@@ -92,6 +92,11 @@ broadcast_alert() {
     fi
 }
 
+# Remember which alerts were already sent so each drive only alerts when its level changes
+STATE_FILE="/var/lib/ccdc_disk_monitor.state"
+NEW_STATE="${STATE_FILE}.new"
+: > "$NEW_STATE"
+
 # 2. Disk Monitoring Logic (df -PT)
 df -PT 2>/dev/null | awk 'NR > 1 {
     fs   = $1
@@ -128,13 +133,16 @@ df -PT 2>/dev/null | awk 'NR > 1 {
         syslogLevel="info"
     fi
 
-    if [ -n "$alertMessage" ]; then
+    [ -n "$alertMessage" ] && printf '%s\n' "$syslogLevel|$mountPoint" >> "$NEW_STATE"
+
+    if [ -n "$alertMessage" ] && ! grep -Fxq "$syslogLevel|$mountPoint" "$STATE_FILE" 2>/dev/null; then
         if command -v logger >/dev/null 2>&1; then
             logger -t "CCDC_Disk_Monitor" -p "user.$syslogLevel" "$alertMessage"
         fi
         broadcast_alert "$alertMessage"
     fi
 done
+mv -f "$NEW_STATE" "$STATE_FILE"
 
 # 3.  Testing Instructions
 if [ -t 1 ]; then
@@ -144,6 +152,7 @@ if [ -t 1 ]; then
     printf "To test thresholds, fill disk space with a dummy file (ext4/xfs/btrfs):\n"
     printf "  \033[33msudo fallocate -l 10G /dummy.img\033[0m\n"
     printf "  *(Fallback for ZFS/Alpine/older FS: \033[33msudo dd if=/dev/zero of=/dummy.img bs=1M count=10240 status=progress\033[0m)\n\n"
+    printf "  *(Alerts only fire when the level changes. To repeat one: \033[33msudo rm -f %s\033[0m)\n" "$STATE_FILE"
     printf "Run this script again to trigger the alert, then reclaim space:\n"
     printf "  \033[33msudo rm -f /dummy.img\033[0m\n\n"
     printf "Capture screenshot evidence of the log alert for the inject:\n"
