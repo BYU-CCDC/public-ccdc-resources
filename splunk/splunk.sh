@@ -1092,7 +1092,11 @@ function main {
     echo "Summary of installation:"
     echo "   Auditd successful? $(print_true_false $AUDITD_SUCCESSFUL)"
     echo "   Snoopy successful? $(print_true_false $SNOOPY_SUCCESSFUL)"
-    echo "   Integrity alert check: $INTEGRITY_CHECK"
+    local fim_verified=false
+    if [[ "$INTEGRITY_CHECK" == PASS ]]; then
+        fim_verified=true
+    fi
+    echo "   FIM plugin verified? $(print_true_false "$fim_verified")"
     # echo "   Sysmon successful? $SYSMON_SUCCESSFUL"
     echo
 }
