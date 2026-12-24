@@ -77,6 +77,7 @@ tgz_9_0_9="https://download.splunk.com/products/universalforwarder/releases/9.0.
 
 AUDITD_SUCCESSFUL=false
 SNOOPY_SUCCESSFUL=false
+INTEGRITY_CHECK="SKIPPED (indexer mode)"
 SYSMON_SUCCESSFUL=false
 OSSEC_SUCCESSFUL=false
 SUCCESSFUL_MONITORS=()
@@ -861,6 +862,61 @@ function final_restart_splunk {
     echo
 }
 
+function install_integrity_selinux_policy (
+    if command -v selinuxenabled >/dev/null 2>&1; then
+        selinuxenabled || exit 0
+    elif [[ ! -e /sys/fs/selinux/enforce ]]; then
+        exit 0
+    fi
+
+    if ! command -v semodule >/dev/null 2>&1; then
+        log_error "SELinux is enabled but semodule is missing. Install policycoreutils and rerun."
+        exit 1
+    fi
+
+    local selinux_tmp
+    selinux_tmp=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "$selinux_tmp"' EXIT
+
+    cat > "$selinux_tmp/auditd_integrity.cil" <<'EOF' || exit 1
+(allow auditd_t admin_home_t (file (getattr open read)))
+(allow auditd_t var_log_t (file (open)))
+EOF
+
+    if ! semodule -i "$selinux_tmp/auditd_integrity.cil"; then
+        log_error "Failed to install the integrity monitoring SELinux policy"
+        exit 1
+    fi
+    log_info "Installed the integrity monitoring SELinux policy"
+)
+
+function check_integrity_alert {
+    local config=/etc/ssh/sshd_config
+    local alerts=/var/log/integrity-alerts.jsonl
+    local original_size marker comment result=1
+
+    [[ -f "$config" && ! -L "$config" && -f "/root/clean$config" ]] || return 2
+
+    original_size=$(stat -c %s -- "$config") || return 1
+    marker="integrity-test-$(date +%s%N)"
+    printf -v comment '\n# %s\n' "$marker"
+    printf '%s' "$comment" >> "$config" || return 1
+
+    sleep 3
+    if grep -Fq -- "$marker" "$alerts"; then
+        result=0
+    fi
+
+    if [[ $(stat -c %s -- "$config") != "$((original_size + ${#comment}))" ]] ||
+       ! tail -c "${#comment}" -- "$config" | cmp -s - <(printf '%s' "$comment"); then
+        log_error "SSH config changed during the check. Remove the comment containing $marker manually."
+        return 1
+    fi
+
+    truncate -c -s "$original_size" -- "$config" || return 1
+    return "$result"
+}
+
 function setup_integrity_forwarding {
     local plugin=/usr/local/sbin/integrity-plugin.sh
     local config=/etc/audit/plugins.d/integrity.conf
@@ -935,12 +991,21 @@ EOF
     chown root:root "$config" || return 1
     chmod 0640 "$config" || return 1
 
+    install_integrity_selinux_policy || return 1
     service auditd restart || return 1
 
     sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" \
         add monitor "$alerts" -index nix -sourcetype integrity_json || return 1
 
     log_info "Configured Splunk monitoring for $alerts"
+
+    local integrity_status=0
+    check_integrity_alert || integrity_status=$?
+    case "$integrity_status" in
+        0) INTEGRITY_CHECK=PASS ;;
+        2) INTEGRITY_CHECK="SKIPPED (SSH config or baseline unavailable)" ;;
+        *) INTEGRITY_CHECK=FAIL ;;
+    esac
 }
 
 function install_additional_logging {
@@ -956,6 +1021,9 @@ function install_additional_logging {
     ./auditd.sh
     if [ $? -ne 0 ]; then
         log_error "Auditd failed to install; please rerun ./auditd.sh later"
+        if [[ "$INDEXER" != true ]]; then
+            INTEGRITY_CHECK="SKIPPED (auditd setup failed)"
+        fi
     else
         AUDITD_SUCCESSFUL=true
 
@@ -1008,6 +1076,7 @@ function main {
     echo "Summary of installation:"
     echo "   Auditd successful? $(print_true_false $AUDITD_SUCCESSFUL)"
     echo "   Snoopy successful? $(print_true_false $SNOOPY_SUCCESSFUL)"
+    echo "   Integrity alert check: $INTEGRITY_CHECK"
     # echo "   Sysmon successful? $SYSMON_SUCCESSFUL"
     echo
 }
