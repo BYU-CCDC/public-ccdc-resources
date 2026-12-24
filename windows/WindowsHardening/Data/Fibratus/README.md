@@ -8,7 +8,7 @@ Everything Fibratus loads on our Windows hosts, in one place:
 | `yara/signature-base/` | Neo23x0 signature-base: Cobalt Strike, Sliver, Brute Ratel, Empire, Metasploit, Mimikatz, GhostPack/.NET red team tools, PowerShell | 37 |
 | `yara/yara-rules/` | yara-rules/rules picks not covered by the two above (powerkatz, kirbi, PtH, pwdump, Meterpreter, DoublePulsar, …) | 10 |
 | `yara/ccdc-custom/` | Our rules for the gaps: Chisel, ligolo-ng, Havoc, Covenant, Mythic Apollo/Athena, ForgeCert, Whisker, PassTheCert, PrintSpoofer, EfsPotato, nishang, PowerShell TCP shells, powercat, PowerShell keyloggers, native keyloggers | 1 (16 rules) |
-| `fibratus-rules/` | 29 behavior rules (Fibratus YAML): 24 from the Dec 8 gap analysis, plus 5 for DLL hijacking and keyloggers added Dec 10. See its own README | 29 |
+| `v3-rules/` | 29 behavior rules (Fibratus YAML): 24 from the Dec 8 gap analysis, plus 5 for DLL hijacking and keyloggers added Dec 10. See its own README | 29 |
 | `tools/validate_yara.py` | Checks a YARA folder the way Fibratus loads it. Run it before every change | |
 | `licenses/` | Elastic License 2.0, DRL 1.1, GPLv2. Internal use is fine; keep these with the rules | |
 
@@ -16,7 +16,7 @@ All 113 YARA files (1,248 rules) compile together in one namespace on libyara 4.
 
 ## Deploy
 
-1. Copy `yara\` to `C:\Program Files\Fibratus\Yara\` and `fibratus-rules\*.yml` to `C:\Program Files\Fibratus\Rules\ccdc\`.
+1. Copy `yara\` to `C:\Program Files\Fibratus\Yara\` and `v3-rules\*.yml` to `C:\Program Files\Fibratus\Rules\ccdc\`.
 2. Edit `C:\Program Files\Fibratus\Config\fibratus.yml`:
 
 ```yaml
@@ -62,7 +62,7 @@ Read from Fibratus's source (`pkg/yara/scanner.go`):
 ## DLL hijacking and keyloggers
 
 - **DLL hijacking (load side):** about 10 stock Fibratus rules cover it: sideloading next to a signed exe in user-writable folders, 14 known phantom DLLs, fake Windows folders, AppDomain manager hijack, copied-binary sideloading.
-- **DLL hijacking, added Dec 10 in `fibratus-rules/`:**
+- **DLL hijacking, added Dec 10 in `v3-rules/`:**
   - Registry keys that make Windows load a DLL: ServiceDll, AppInit/AppCert DLLs, LSA packages and password filters, network providers (NPPSpy), the DNS `ServerLevelPluginDll` (DnsAdmins), NTDS, time and print providers, VerifierDlls, AutodialDLL.
   - DLLs written anywhere under `C:\Windows` by a non-installer.
   - Sideloading from Temp, Desktop, Downloads, `C:\Temp` and `inetpub`.
@@ -106,7 +106,7 @@ Don't add these yara-rules files next to signature-base: `TOOLKIT_THOR_HackTools
 
 ## Accounts
 
-YARA matches content, not users, so ccdcuser1–3, the default admin account and the scoring users make no difference to these rules. The Fibratus behavior rules in `fibratus-rules/` will fire on our own hardening (account creation, password resets, service changes). Keep those alerts as an audit trail. **Don't** whitelist the ccdcuser accounts: they are the accounts the red team most wants to steal.
+YARA matches content, not users, so ccdcuser1–3, the default admin account and the scoring users make no difference to these rules. The Fibratus behavior rules in `v3-rules/` will fire on our own hardening (account creation, password resets, service changes). Keep those alerts as an audit trail. **Don't** whitelist the ccdcuser accounts: they are the accounts the red team most wants to steal.
 
 ## Sources
 
