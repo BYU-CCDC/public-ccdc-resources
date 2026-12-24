@@ -26,7 +26,7 @@ yara:
     paths:
       - path: C:\Program Files\Fibratus\Yara
         namespace: ccdc
-  scan-timeout: 10s
+  scan-timeout: 30s
   # Tools whose memory holds YARA rules or AV signatures. Without this they match our rules.
   excluded-procs:
     - "*\\yara64.exe"
@@ -57,7 +57,7 @@ Read from Fibratus's source (`pkg/yara/scanner.go`):
 - **Scanned:** the whole memory of every new process; any process that loads an unsigned DLL, allocates RWX memory or maps an RX/RWX section; dropped `.exe/.dll/.sys` files; alternate data streams; binary registry values.
 - **Not scanned:** scripts and web files on disk (`.ps1`, `.aspx`, `.php`), and processes that were already running and do nothing above. A beacon that starts before Fibratus is installed, or that is injected with RW→RX memory changes, is not picked up. A periodic sweep would cover that.
 - A YARA hit raises an alert. It doesn't kill the process.
-- Speed: about 150 MB/s on a 2-core VM. Very large processes (SQL Server, Exchange, busy IIS workers) can hit the 10s `scan-timeout`, and that scan is cancelled.
+- Speed: about 150 MB/s on a 2-core VM. Very large processes (SQL Server, Exchange, busy IIS workers) can hit the 30s `scan-timeout`, and that scan is cancelled.
 
 ## DLL hijacking and keyloggers
 
