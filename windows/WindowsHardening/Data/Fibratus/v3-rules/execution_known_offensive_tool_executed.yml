@@ -1,0 +1,54 @@
+name: Known offensive tool executed
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e21
+version: 1.0.0
+description: |
+  Identifies common red team tools by process name, original PE file name (which
+  survives renaming), or PE description. Unsigned Go and Rust tools such as chisel or
+  ligolo often carry no metadata, so names are included too.
+labels:
+  tactic.id: TA0002
+  tactic.name: Execution
+  tactic.ref: https://attack.mitre.org/tactics/TA0002/
+  technique.id: T1588
+  technique.name: Obtain Capabilities
+  technique.ref: https://attack.mitre.org/techniques/T1588/
+  subtechnique.id: T1588.002
+  subtechnique.name: Tool
+  subtechnique.ref: https://attack.mitre.org/techniques/T1588/002/
+condition: >
+  spawn_process and
+  (
+    ps.name iin
+          (
+            'mimikatz.exe',
+            'rubeus.exe',
+            'sharphound.exe',
+            'seatbelt.exe',
+            'winpeas.exe',
+            'winpeasx64.exe',
+            'chisel.exe',
+            'ligolo.exe',
+            'agent.exe',
+            'plink.exe',
+            'nc.exe',
+            'nc64.exe',
+            'ncat.exe',
+            'socat.exe',
+            'psexec.exe',
+            'psexec64.exe',
+            'paexec.exe',
+            'lazagne.exe',
+            'kerbrute.exe',
+            'certify.exe',
+            'sharpup.exe'
+          ) or
+    ps.pe.file.name iin ('mimikatz.exe', 'psexec.c', 'netcat.exe', 'rubeus.exe', 'SharpHound.exe', 'Seatbelt.exe', 'plink') or
+    ps.pe.description imatches ('*mimikatz*', '*Rubeus*', '*SharpHound*', '*Seatbelt*', '*Execute processes remotely*')
+  )
+output: >
+  Offensive tool %ps.exe (%ps.pe.file.name) run by %ps.username: %ps.cmdline
+severity: critical
+# 'agent.exe' is a generic name (ligolo-ng); drop it if it collides with real software.
+#action:
+#  - name: kill
+min-engine-version: 3.0.0

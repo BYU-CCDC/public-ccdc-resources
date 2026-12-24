@@ -1,0 +1,26 @@
+name: Backup or recovery inhibited
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e24
+version: 1.0.0
+description: |
+  Identifies shadow copy deletion, backup catalog deletion, and boot recovery being
+  disabled, the usual prelude to ransomware or destructive red team activity.
+labels:
+  tactic.id: TA0040
+  tactic.name: Impact
+  tactic.ref: https://attack.mitre.org/tactics/TA0040/
+  technique.id: T1490
+  technique.name: Inhibit System Recovery
+  technique.ref: https://attack.mitre.org/techniques/T1490/
+condition: >
+  spawn_process and
+  (
+    (ps.name ~= 'vssadmin.exe' and ps.cmdline imatches ('*delete*shadows*', '*resize*shadowstorage*')) or
+    (ps.name ~= 'wmic.exe' and ps.cmdline imatches '*shadowcopy*delete*') or
+    (ps.name ~= 'wbadmin.exe' and ps.cmdline imatches ('*delete*catalog*', '*delete*systemstatebackup*', '*delete*backup*')) or
+    (ps.name ~= 'bcdedit.exe' and ps.cmdline imatches ('*recoveryenabled*no*', '*bootstatuspolicy*ignoreallfailures*')) or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches '*Win32_ShadowCopy*Delete*')
+  )
+output: >
+  Recovery inhibition by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: critical
+min-engine-version: 3.0.0

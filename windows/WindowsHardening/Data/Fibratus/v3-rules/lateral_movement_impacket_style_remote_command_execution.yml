@@ -1,0 +1,37 @@
+name: Impacket-style remote command execution
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e08
+version: 1.0.0
+description: |
+  Identifies the command line shapes left by Impacket wmiexec, smbexec, and atexec,
+  which redirect command output to a file on the local ADMIN$ or C$ share, plus shells
+  spawned by WmiPrvSE with the /Q /c pattern. NetExec/CrackMapExec use the same modules.
+labels:
+  tactic.id: TA0008
+  tactic.name: Lateral Movement
+  tactic.ref: https://attack.mitre.org/tactics/TA0008/
+  technique.id: T1021
+  technique.name: Remote Services
+  technique.ref: https://attack.mitre.org/techniques/T1021/
+  subtechnique.id: T1021.002
+  subtechnique.name: SMB/Windows Admin Shares
+  subtechnique.ref: https://attack.mitre.org/techniques/T1021/002/
+condition: >
+  spawn_process and
+  ps.name iin ('cmd.exe', 'powershell.exe') and
+  (
+    ps.cmdline imatches
+            (
+              '*127.0.0.1\\ADMIN$\\__*',
+              '*127.0.0.1\\C$\\__output*',
+              '*\\Windows\\Temp\\*.tmp 2>&1*',
+              '*/Q /c * 1> \\\\*'
+            ) or
+    (ps.parent.name ~= 'WmiPrvSE.exe' and ps.cmdline imatches '*/Q /c*')
+  )
+output: >
+  Remote execution pattern via %ps.parent.exe: %ps.cmdline
+severity: critical
+# High fidelity. Uncomment to terminate the shell once you have tested it in your lab.
+#action:
+#  - name: kill
+min-engine-version: 3.0.0

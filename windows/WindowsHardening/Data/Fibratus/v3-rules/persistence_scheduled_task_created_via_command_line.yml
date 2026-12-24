@@ -1,0 +1,28 @@
+name: Scheduled task created via command line
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e03
+version: 1.0.0
+description: |
+  Identifies scheduled task creation or modification with schtasks.exe, at.exe, or the
+  PowerShell ScheduledTasks module. Tasks that run as SYSTEM or point at a
+  user-writable path are the most suspicious.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1053
+  technique.name: Scheduled Task/Job
+  technique.ref: https://attack.mitre.org/techniques/T1053/
+  subtechnique.id: T1053.005
+  subtechnique.name: Scheduled Task
+  subtechnique.ref: https://attack.mitre.org/techniques/T1053/005/
+condition: >
+  spawn_process and
+  (
+    ((ps.name ~= 'schtasks.exe' or ps.pe.file.name ~= 'schtasks.exe') and ps.cmdline imatches ('*/create*', '*/change*')) or
+    (ps.name ~= 'at.exe') or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches ('*Register-ScheduledTask*', '*New-ScheduledTaskAction*', '*Set-ScheduledTask*'))
+  )
+output: >
+  Scheduled task created or modified by %ps.parent.exe as %ps.username: %ps.cmdline
+severity: high
+min-engine-version: 3.0.0

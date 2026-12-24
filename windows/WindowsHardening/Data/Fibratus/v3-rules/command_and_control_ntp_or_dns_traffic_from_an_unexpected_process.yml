@@ -1,0 +1,24 @@
+name: NTP or DNS traffic from an unexpected process
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e17
+version: 1.0.0
+description: |
+  Identifies UDP sends to port 123 or 53 from a process other than the Windows time and
+  DNS client services or a DNS server. Last season's qualifier C2 beaconed over NTP/UDP;
+  this catches the process behind that traffic on the host side. Can be chatty: add
+  exclusions for anything legitimate you find on your boxes.
+labels:
+  tactic.id: TA0011
+  tactic.name: Command and Control
+  tactic.ref: https://attack.mitre.org/tactics/TA0011/
+  technique.id: T1071
+  technique.name: Application Layer Protocol
+  technique.ref: https://attack.mitre.org/techniques/T1071/
+condition: >
+  send_socket and
+  net.l4.proto = 'UDP' and
+  net.dport in (53, 123) and
+  ps.name not iin ('svchost.exe', 'dns.exe', 'w32tm.exe', 'System', 'lsass.exe', 'chrome.exe', 'msedge.exe', 'firefox.exe')
+output: >
+  %ps.exe sent UDP to %net.dip:%net.dport
+severity: medium
+min-engine-version: 3.0.0

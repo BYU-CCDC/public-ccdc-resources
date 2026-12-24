@@ -1,0 +1,27 @@
+name: Domain or privilege reconnaissance command
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e22
+version: 1.0.0
+description: |
+  Identifies high-signal discovery commands red teams run right after landing: privilege
+  and group enumeration, domain controller and trust discovery, and AD queries. Low
+  severity, because it is an early warning and your team will run some of these too.
+labels:
+  tactic.id: TA0007
+  tactic.name: Discovery
+  tactic.ref: https://attack.mitre.org/tactics/TA0007/
+  technique.id: T1087
+  technique.name: Account Discovery
+  technique.ref: https://attack.mitre.org/techniques/T1087/
+condition: >
+  spawn_process and
+  (
+    (ps.name ~= 'whoami.exe' and ps.cmdline imatches ('*/all*', '*/priv*', '*/groups*')) or
+    (ps.name iin ('net.exe', 'net1.exe') and ps.cmdline imatches ('*group*admins*', '*localgroup*administrators*', '*accounts*/domain*', '*view*')) or
+    (ps.name ~= 'nltest.exe' and ps.cmdline imatches ('*dclist*', '*domain_trusts*', '*dsgetdc*')) or
+    (ps.name iin ('dsquery.exe', 'adfind.exe')) or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches ('*Get-ADUser*-Filter*', '*Get-ADComputer*-Filter*', '*Get-ADGroupMember*', '*Get-DomainUser*', '*Invoke-ShareFinder*'))
+  )
+output: >
+  Recon by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: low
+min-engine-version: 3.0.0
