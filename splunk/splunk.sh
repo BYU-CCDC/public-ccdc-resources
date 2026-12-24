@@ -924,6 +924,36 @@ function check_integrity_alert {
     return "$result"
 }
 
+function enable_integrity_audit_rules {
+    local rule_file active_rules
+    local changed=false
+    local never_task='^[[:space:]]*-[aA][[:space:]]+(never,task|task,never)[[:space:]]*(#.*)?$'
+
+    for rule_file in /etc/audit/rules.d/*.rules; do
+        [[ -f "$rule_file" ]] || continue
+        if grep -Eq -- "$never_task" "$rule_file"; then
+            sed -Ei "/$never_task/s/^/# /" "$rule_file" || return 1
+            log_info "Commented out the blanket never,task rule in $rule_file"
+            changed=true
+        fi
+    done
+
+    if [[ "$changed" == true ]] && ! augenrules --load; then
+        log_error "Could not reload the audit rules. Check auditctl -s for immutable mode."
+        return 1
+    fi
+
+    # A rule loaded only at runtime may still be active.
+    active_rules=$(auditctl -l) || return 1
+    if grep -Eq -- "$never_task" <<< "$active_rules"; then
+        if ! auditctl -d never,task; then
+            log_error "Could not remove the active never,task rule. Check auditctl -s for immutable mode."
+            return 1
+        fi
+        log_info "Removed the active blanket never,task rule"
+    fi
+}
+
 function setup_integrity_forwarding {
     local plugin=/usr/local/sbin/integrity-plugin.sh
     local config=/etc/audit/plugins.d/integrity.conf
@@ -1000,6 +1030,7 @@ EOF
 
     install_integrity_selinux_policy || return 1
     service auditd restart || return 1
+    enable_integrity_audit_rules || return 1
 
     local inputs
     if ! inputs=$(sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" btool inputs list); then
