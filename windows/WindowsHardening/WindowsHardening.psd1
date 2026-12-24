@@ -52,11 +52,6 @@
         'Install-NXLog'
         'Invoke-Autoruns'
 
-        # -- Public/Inject/ ---------------------------------------------------
-        'Install-Edge'
-
-        # -- Public/Patching/ ------------------------------------------------
-
         # -- Public/Messages/ - logging & prompts ----------------------------
         'Start-HardeningLog'
         'Write-Status'
@@ -89,6 +84,7 @@
         'Install-Clamav'
         'Initialize-ClamAVConfiguration'
         'Install-Wazuh'
+        'Install-Edge'
 
         # -- Dev/ - experimental ---------------------------------------------
         'Install-HardeningKitty'
