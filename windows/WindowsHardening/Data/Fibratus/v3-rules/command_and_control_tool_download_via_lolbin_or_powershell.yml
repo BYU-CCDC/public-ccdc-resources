@@ -1,0 +1,35 @@
+name: Tool download via LOLBin or PowerShell
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e19
+version: 1.0.0
+description: |
+  Identifies file downloads through certutil, bitsadmin, curl/wget, or PowerShell web
+  cmdlets, which red teams use to pull their tooling onto a box after first access.
+labels:
+  tactic.id: TA0011
+  tactic.name: Command and Control
+  tactic.ref: https://attack.mitre.org/tactics/TA0011/
+  technique.id: T1105
+  technique.name: Ingress Tool Transfer
+  technique.ref: https://attack.mitre.org/techniques/T1105/
+condition: >
+  spawn_process and
+  (
+    (ps.name ~= 'certutil.exe' and ps.cmdline imatches ('*urlcache*', '*-f http*', '*verifyctl*http*', '*-decode*')) or
+    (ps.name ~= 'bitsadmin.exe' and ps.cmdline imatches ('*/transfer*', '*/addfile*')) or
+    (ps.name iin ('curl.exe', 'wget.exe') and ps.cmdline imatches ('*-o *', '*--output*', '*-O *')) or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches
+                (
+                  '*DownloadString*',
+                  '*DownloadFile*',
+                  '*DownloadData*',
+                  '*Invoke-WebRequest*',
+                  '*iwr *',
+                  '*Invoke-RestMethod*',
+                  '*Start-BitsTransfer*',
+                  '*Net.WebClient*'
+                ))
+  )
+output: >
+  Download by %ps.username via %ps.exe: %ps.cmdline
+severity: medium
+min-engine-version: 3.0.0

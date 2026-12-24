@@ -1,0 +1,45 @@
+name: Service installed with suspicious ImagePath
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e01
+version: 1.0.0
+description: |
+  Identifies a Windows service whose ImagePath points at a command interpreter, a
+  user-writable directory, or an Impacket smbexec/psexec-style command line. CCDC red
+  teams install services for persistence and remote execution within minutes of start.
+  The SCM (services.exe) writes the key for API-created services, so this rule looks at
+  the registry data, not at the writing process.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1543
+  technique.name: Create or Modify System Process
+  technique.ref: https://attack.mitre.org/techniques/T1543/
+  subtechnique.id: T1543.003
+  subtechnique.name: Windows Service
+  subtechnique.ref: https://attack.mitre.org/techniques/T1543/003/
+condition: >
+  set_value and
+  registry.path imatches 'HKEY_LOCAL_MACHINE\\SYSTEM\\*ControlSet*\\Services\\*\\ImagePath' and
+  registry.data imatches
+            (
+              '*cmd.exe*/c*',
+              '*cmd /c*',
+              '*%COMSPEC%*',
+              '*powershell*',
+              '*pwsh*',
+              '*mshta*',
+              '*rundll32*',
+              '*regsvr32*',
+              '*\\Users\\*',
+              '*\\ProgramData\\*',
+              '*\\Windows\\Temp\\*',
+              '*\\AppData\\*',
+              '*\\Perflogs\\*',
+              '*\\127.0.0.1\\*',
+              '*__output*',
+              '*\\ADMIN$\\*'
+            )
+output: >
+  Service %registry.path set with suspicious ImagePath %registry.data by %ps.exe
+severity: high
+min-engine-version: 3.0.0

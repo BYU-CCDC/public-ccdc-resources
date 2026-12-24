@@ -1,0 +1,33 @@
+name: Account created or added to a privileged group
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e04
+version: 1.0.0
+description: |
+  Identifies local or domain account creation and additions to Administrators, Domain
+  Admins, Enterprise Admins, Remote Desktop Users, or similar groups via net.exe,
+  dsadd, or PowerShell. Backdoor accounts are one of the first things a CCDC red team
+  plants.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1136
+  technique.name: Create Account
+  technique.ref: https://attack.mitre.org/techniques/T1136/
+condition: >
+  spawn_process and
+  (
+    (ps.name iin ('net.exe', 'net1.exe') and ps.cmdline imatches ('*user*/add*', '*localgroup*/add*', '*group*/add*')) or
+    (ps.name ~= 'dsadd.exe') or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches
+                (
+                  '*New-LocalUser*',
+                  '*Add-LocalGroupMember*',
+                  '*New-ADUser*',
+                  '*Add-ADGroupMember*',
+                  '*Add-ADPrincipalGroupMembership*'
+                ))
+  )
+output: >
+  Account created or group membership changed by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: high
+min-engine-version: 3.0.0
