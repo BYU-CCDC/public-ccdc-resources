@@ -1,6 +1,6 @@
 name: Obfuscated PowerShell or AMSI bypass
 id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e20
-version: 1.0.0
+version: 1.0.1
 description: |
   Identifies encoded or hidden PowerShell command lines, in-memory execution of downloaded
   code, and common AMSI bypass strings.
@@ -37,7 +37,8 @@ condition: >
             '*amsiInitFailed*',
             '*AmsiScanBuffer*',
             '*System.Reflection.Assembly]::Load*'
-          )
+          ) and
+  (ps.parent.name not iin ('svchost.exe') or ps.cmdline not imatches '*\\Fibratus\\Bin\\fibratus.exe*-ArgumentList*run*')
 output: >
   Suspicious PowerShell by %ps.username via %ps.parent.exe: %ps.cmdline
 severity: high
