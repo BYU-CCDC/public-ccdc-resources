@@ -862,33 +862,40 @@ function final_restart_splunk {
     echo
 }
 
-function install_integrity_selinux_policy (
+function install_integrity_selinux_policy {
     if command -v selinuxenabled >/dev/null 2>&1; then
-        selinuxenabled || exit 0
+        selinuxenabled || return 0
     elif [[ ! -e /sys/fs/selinux/enforce ]]; then
-        exit 0
+        return 0
     fi
 
     if ! command -v semodule >/dev/null 2>&1; then
         log_error "SELinux is enabled but semodule is missing. Install policycoreutils and rerun."
-        exit 1
+        return 1
     fi
 
     local selinux_tmp
-    selinux_tmp=$(mktemp -d) || exit 1
-    trap 'rm -rf -- "$selinux_tmp"' EXIT
+    local status=0
+    selinux_tmp=$(mktemp -d) || return 1
 
-    cat > "$selinux_tmp/auditd_integrity.cil" <<'EOF' || exit 1
+    cat > "$selinux_tmp/auditd_integrity.cil" <<'EOF' || status=$?
 (allow auditd_t admin_home_t (file (getattr open read)))
 (allow auditd_t var_log_t (file (open)))
 EOF
 
-    if ! semodule -i "$selinux_tmp/auditd_integrity.cil"; then
-        log_error "Failed to install the integrity monitoring SELinux policy"
-        exit 1
+    if (( status == 0 )); then
+        semodule -i "$selinux_tmp/auditd_integrity.cil" || status=$?
     fi
+
+    rm -rf -- "$selinux_tmp"
+
+    if (( status != 0 )); then
+        log_error "Failed to write or install the integrity monitoring SELinux policy"
+        return 1
+    fi
+
     log_info "Installed the integrity monitoring SELinux policy"
-)
+}
 
 function check_integrity_alert {
     local config=/etc/ssh/sshd_config
