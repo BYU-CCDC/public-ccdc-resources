@@ -17,10 +17,15 @@
         [string]$Version,
 
         [Parameter(Mandatory=$true)]
-        [string]$IP
-    )
+        [string]$IP,
 
-    Invoke-HardeningOperation -OperationName "Configure Splunk" -ScriptBlock {
+        [object]$State = $null,
+
+        [string]$StepLabel
+    )
+    if (-not $State) { $State = Resolve-HardeningState -State $State }
+
+    Invoke-HardeningOperation -State $State -StepLabel $StepLabel -OperationName "Configure Splunk" -ScriptBlock {
         $downloadURL = "https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/main/splunk/splunk.ps1"
         $splunkScript = Join-Path $env:TEMP 'splunk.ps1'
 
@@ -44,14 +49,14 @@
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -Uri $downloadURL -OutFile $splunkScript -UseBasicParsing -ErrorAction Stop
-            Write-Status -Level Success "Downloaded Splunk installation script" -LogOnly
+            Write-Status -Level Success "Downloaded Splunk installation script" -LogOnly -State $State
 
             # The upstream script maps Windows Server 2016 to $10_0_2_x64, but
             # never defines that variable. Supply its intended 10.0.2 x64 URL
             # in this scope so the child script can resolve it.
             Set-Variable -Name '10_0_2_x64' -Scope Local -Value 'https://download.splunk.com/products/universalforwarder/releases/10.0.2/windows/splunkforwarder-10.0.2-e2d18b4767e9-windows-x64.msi'
 
-            Write-Status "Running splunk.ps1 (forwarding to ${indexerIP}:9997)$(if ($splunkArgs.WindowsVersion) { " for $($splunkArgs.WindowsVersion)" })"
+            Write-Status "Running splunk.ps1 (forwarding to ${indexerIP}:9997)$(if ($splunkArgs.WindowsVersion) { " for $($splunkArgs.WindowsVersion)" })" -State $State
             $global:LASTEXITCODE = 0
             & $splunkScript @splunkArgs
             if ($LASTEXITCODE -ne 0) {
@@ -60,7 +65,7 @@
                 Write-Status -Level Success "Splunk installation completed" -LogOnly
             }
         } catch {
-            Write-Status -Level Error "Splunk installation failed: $($_.Exception.Message)"
+            Write-Status -Level Error "Splunk installation failed: $($_.Exception.Message)" -State $State
             throw
         }
     }
