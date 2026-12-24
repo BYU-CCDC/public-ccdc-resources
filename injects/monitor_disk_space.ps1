@@ -15,6 +15,7 @@ $TaskName    = "CCDC_Disk_Monitor"
 $EventSource = "CCDC_Disk_Monitor"
 $InstallDir  = "$env:ProgramData\CCDC"
 $InstallPath = Join-Path $InstallDir "CCDC_Disk_Monitor.ps1"
+$StatePath   = Join-Path $InstallDir "alert_state.json"
 
 # Register Windows Event Log source in Application log (for SIEM & inject evidence)
 if (-not [System.Diagnostics.EventLog]::SourceExists($EventSource)) {
@@ -92,6 +93,19 @@ function Send-DiskAlert {
     }
 }
 
+# Load previous per-drive threshold state (0 = normal, 50, 80, 90)
+$alertState = @{}
+if (Test-Path $StatePath) {
+    try {
+        $rawState = Get-Content -Path $StatePath -Raw | ConvertFrom-Json
+        foreach ($prop in $rawState.PSObject.Properties) {
+            $alertState[$prop.Name] = [int]$prop.Value
+        }
+    } catch {
+        $alertState = @{}
+    }
+}
+
 # 2. Disk Monitoring Logic (Fixed local hard disks: DriveType = 3)
 $disks = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType = 3"
 
@@ -104,29 +118,54 @@ foreach ($disk in $disks) {
         $usedSpace   = $totalSpace - $freeSpace
         $percentUsed = [math]::Round(($usedSpace / $totalSpace) * 100, 2)
 
+        $currentLevel = 0
         if ($percentUsed -ge 90) {
-            Send-DiskAlert `
-                -Title "CRITICAL Disk Alert ($percentUsed%) - $driveLetter" `
-                -Message "CRITICAL: Drive $driveLetter is currently at $percentUsed% used capacity (above 90% threshold)! Immediate action is required to free up space." `
-                -EntryType Error `
-                -EventId 9090
+            $currentLevel = 90
         }
         elseif ($percentUsed -ge 80) {
-            Send-DiskAlert `
-                -Title "WARNING Disk Alert ($percentUsed%) - $driveLetter" `
-                -Message "WARNING: Drive $driveLetter is currently at $percentUsed% used capacity (above 80% threshold). Please free up space soon." `
-                -EntryType Warning `
-                -EventId 8080
+            $currentLevel = 80
         }
         elseif ($percentUsed -ge 50) {
-            Send-DiskAlert `
-                -Title "NOTICE Disk Alert ($percentUsed%) - $driveLetter" `
-                -Message "NOTICE: Drive $driveLetter is currently at $percentUsed% used capacity (above 50% threshold)." `
-                -EntryType Information `
-                -EventId 5050
+            $currentLevel = 50
+        }
+
+        $previousLevel = 0
+        if ($alertState.ContainsKey($driveLetter)) {
+            $previousLevel = [int]$alertState[$driveLetter]
+        }
+
+        if ($currentLevel -ne $previousLevel) {
+            if ($currentLevel -eq 90) {
+                Send-DiskAlert `
+                    -Title "CRITICAL Disk Alert ($percentUsed%) - $driveLetter" `
+                    -Message "CRITICAL: Drive $driveLetter is currently at $percentUsed% used capacity (above 90% threshold)! Immediate action is required to free up space." `
+                    -EntryType Error `
+                    -EventId 9090
+            }
+            elseif ($currentLevel -eq 80) {
+                Send-DiskAlert `
+                    -Title "WARNING Disk Alert ($percentUsed%) - $driveLetter" `
+                    -Message "WARNING: Drive $driveLetter is currently at $percentUsed% used capacity (above 80% threshold). Please free up space soon." `
+                    -EntryType Warning `
+                    -EventId 8080
+            }
+            elseif ($currentLevel -eq 50) {
+                Send-DiskAlert `
+                    -Title "NOTICE Disk Alert ($percentUsed%) - $driveLetter" `
+                    -Message "NOTICE: Drive $driveLetter is currently at $percentUsed% used capacity (above 50% threshold)." `
+                    -EntryType Information `
+                    -EventId 5050
+            }
+
+            $alertState[$driveLetter] = $currentLevel
         }
     }
 }
+
+if (-not (Test-Path $InstallDir)) {
+    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+}
+$alertState | ConvertTo-Json | Set-Content -Path $StatePath -Force
 
 # 3. Interactive Testing Instructions (Only prints when run manually in a console)
 if ([Environment]::UserInteractive -and -not ($MyInvocation.Line -match '-NonInteractive')) {
