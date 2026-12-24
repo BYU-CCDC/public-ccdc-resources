@@ -1,0 +1,125 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kudos examples check</title>
+<iframe id="f" style="width:1400px;height:900px"></iframe>
+<script>
+// Opens each example in presets.js (or ?v=type/variant,...), starts a draft from it, and checks it renders and exports.
+const KUDOS = '/index.html';
+const results = [];
+const check = (name, ok, detail) => (results.push({ name, ok: !!ok, detail: ok ? undefined : detail }), !!ok);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const frame = document.getElementById('f');
+let w, d, downloads = [], errors = [];
+
+async function boot() {
+  frame.src = KUDOS + '?' + Math.random();
+  await new Promise(r => frame.onload = r);
+  w = frame.contentWindow; d = w.document;
+  w.addEventListener('error', e => errors.push(String(e.message)));
+  w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  w.URL.createObjectURL = blob => { downloads.push(blob); return 'blob:captured'; };
+  w.HTMLAnchorElement.prototype.click = function () {};
+  await wait(100);
+}
+const $ = s => d.querySelector(s);
+const $$ = s => Array.from(d.querySelectorAll(s));
+const settle = () => wait(300);
+const norm = s => String(s).replace(/\s+/g, ' ');
+// A run of plain words from the text (no markup, placeholders or prompts) that must show up once rendered
+function fragment(text) {
+  const words = text.replace(/```[\s\S]*?```/g, ' ').replace(/\{\{\w+\}\}|\[\[[^\]]*\]\]|\*\*|`|^#+ |^- |^1\. /gm, '\n')
+    .split('\n').map(s => s.trim()).filter(s => s.length > 20);
+  return words.length ? words[0].split(' ').slice(0, 6).join(' ') : '';
+}
+async function exportDocx() {
+  downloads = []; $('#btnExport').click(); await wait(1500);
+  const go = $$('.modal button').find(b => b.textContent === 'Export anyway'); if (go) { go.click(); await wait(1500); } // prompts are still unfilled
+  return downloads.length === 1 ? downloads[0].size : 0;
+}
+
+async function run() {
+  localStorage.clear(); await boot();
+  const want = (new URLSearchParams(location.search).get('v') || '').split(',').filter(Boolean);
+  const keys = Object.keys(w.KUDOS_EXAMPLES).filter(k => !want.length || want.includes(k));
+  check(`examples to check: ${keys.length}`, keys.length > 0, want);
+  for (const key of keys) {
+    const [tid, vid] = key.split('/');
+    const t = w.INJECT_TYPES.find(x => x.id === tid), v = t && t.variants.find(x => x.id === vid);
+    if (!check(`${key}: variant exists`, v)) continue;
+    const ex = w.KUDOS_EXAMPLES[key].example;
+    localStorage.clear(); await boot();
+    $('#btnSampleHosts').click(); await settle();
+    // Another inject's default To must not carry over; one the user typed must stay.
+    const custom = keys.indexOf(key) % 2 === 1, toBox = $('[data-meta="to"]');
+    toBox.value = custom ? 'Typed By Hand' : 'LAN Management Team'; toBox.dispatchEvent(new w.Event('input', { bubbles: true }));
+    const typeBtn = $$('#typeGrid button').find(b => b.firstChild.textContent === t.name);
+    check(`${key}: type shows Example Available`, typeBtn && /Example Available/.test(typeBtn.textContent), typeBtn && typeBtn.textContent);
+    typeBtn.click();
+    $(`#variantPanel input[value="${vid}"]`).click(); await settle();
+    const label = $(`#variantPanel input[value="${vid}"]`).closest('label');
+    check(`${key}: variant shows Example Available`, /Example Available/.test(label.textContent), label.textContent);
+    const status = { good: 'Good', review: 'Needs Review', incomplete: 'Incomplete', outdated: 'Outdated' }[ex.status];
+    check(`${key}: variant shows its status (${status || 'none'})`, status ? label.querySelector(`.badge.status-${ex.status}`) && label.textContent.includes(status) : !label.querySelector('[class*="status-"]'), label.textContent);
+    check(`${key}: type shows no status or NEW badge`, !typeBtn.querySelector('[class*="status-"]') && !/NEW|Needs Review|Incomplete|Outdated/.test(typeBtn.textContent), typeBtn.textContent);
+    const view = $$('#variantPanel button').find(b => b.textContent === 'View example');
+    if (!check(`${key}: View example button`, view)) continue;
+    view.click(); await settle();
+    const modal = $('.modal');
+    check(`${key}: label shown`, modal && modal.textContent.includes(ex.label), ex.label);
+    const secs = Object.entries(ex.sections || {});
+    const tables = secs.filter(([, e]) => e.rows).length;
+    check(`${key}: example tables render (${tables})`, modal.querySelectorAll('.ex-text table').length === tables, [modal.querySelectorAll('.ex-text table').length, tables]);
+    const shots = secs.filter(([, e]) => e.screenshots).length;
+    check(`${key}: screenshot lists shown (${shots})`, modal.querySelectorAll('.shots').length === shots, [modal.querySelectorAll('.shots').length, shots]);
+    modal.querySelector('.variant-actions button.primary').click(); await settle();
+    let want = 0;
+    for (const [id, e] of secs) if (e.screenshots) {
+      const card = $$('#sectionCards > .card')[v.sections.findIndex(s => s.id === id)];
+      const hosts = card.querySelectorAll('details.hostblock').length;
+      if (!card.classList.contains('off')) want += e.screenshots.length * (v.sections.find(s => s.id === id).perHost ? hosts : 1);
+      // An image that ships with the example is a real figure, so it fills one of the placeholders.
+      const shipped = (e.images || []).length;
+      if (shipped) {
+        want -= shipped;
+        check(`${key}: "${id}" starts with its image`, card.querySelectorAll('img[src^="data:image/"]').length === shipped, card.querySelectorAll('img').length);
+      }
+      const ideas = Array.from(card.querySelectorAll('.suggest button'), b => b.textContent).join(' | ');
+      const first = e.screenshots[0].replace(/\{\{\w+\}\}/g, '');
+      // A per-host section shows caption ideas per host, so there is nothing to check when the sample has none of its hosts.
+      if (!(v.sections.find(s => s.id === id).perHost && !hosts))
+        check(`${key}: "${id}" offers the screenshots as caption ideas`, first.split(/\s+/).filter(x => x.length > 3).every(wd => ideas.includes(wd)), ideas);
+    }
+    check(`${key}: modal closed after start`, !$('.modal'));
+    check(`${key}: To is ${custom ? 'kept when typed by hand' : 'the template default'}`, toBox.value === (custom ? 'Typed By Hand' : v.to), toBox.value);
+    const slots = () => $$('#preview .slot');
+    check(`${key}: one "Figure N: ____" placeholder per expected screenshot (${want})`, slots().length === want, [slots().length, want]);
+    check(`${key}: placeholders counted in the status bar`, !want || $('#saveStatus').textContent.includes(`${want} screenshot`), $('#saveStatus').textContent);
+    if (key === 'perimeter-firewall/ssl-decryption') {
+      // Add one real screenshot to the first section that expects some: it takes Figure 1 and one placeholder goes away.
+      const id = secs.find(([, e]) => e.screenshots)[0];
+      const input = $$('#sectionCards > .card')[v.sections.findIndex(s => s.id === id)].querySelector('input[type=file]');
+      const c = d.createElement('canvas'); c.width = 40; c.height = 30;
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      const dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'shot.png', { type: 'image/png' }));
+      input.files = dt.files; input.dispatchEvent(new w.Event('change'));
+      for (let i = 0; i < 50 && !$('#preview figure'); i++) await wait(100); // image loads async, then the preview re-renders
+      await wait(300);
+      check(`${key}: a real screenshot fills a placeholder`, slots().length === want - 1 && $('#preview figure figcaption').textContent.startsWith('Figure 1.'), [slots().length, $('#preview figure') && $('#preview figure').textContent]);
+      check(`${key}: placeholders keep numbering after the real figure`, /Figure 2:/.test(slots()[0].textContent), slots()[0] && slots()[0].textContent);
+    }
+    const preview = norm($('#preview').textContent);
+    const missing = secs.flatMap(([id, e]) => [e.text && fragment(e.text), e.rows && e.rows[0].find(c => c && !/[[{]/.test(c))])
+      .concat(ex.summary ? [fragment(ex.summary)] : []).filter(Boolean).map(norm).filter(f => !preview.includes(f));
+    check(`${key}: example text in preview`, !missing.length, missing);
+    for (const [id, e] of secs) if (e.on) check(`${key}: "${id}" turned on`, !$$('#sectionCards > .card')[v.sections.findIndex(s => s.id === id)].classList.contains('off'));
+    if (key === 'remote-access-automation/playbooks')
+      check(`${key}: Ansible {{ var }} left alone`, preview.includes('{{ ansible_hostname }}') && preview.includes('{{ inventory_hostname }}'), preview.slice(0, 300));
+    const size = await exportDocx();
+    check(`${key}: docx export (${size} bytes)`, size > 5000, size);
+  }
+  check('no page errors', !errors.length, errors);
+}
+
+run().catch(e => check('test crashed', false, String(e && e.stack || e)))
+  .finally(() => fetch('/results', { method: 'POST', body: JSON.stringify(results, null, 1) }));
+</script>
