@@ -49,6 +49,8 @@
         'Install-Splunk'
         'Install-SysInternals'
         'Install-Fibratus'
+        'Start-FibratusHunt'
+        'Get-FibratusCase'
         'Install-NXLog'
         'Invoke-Autoruns'
 

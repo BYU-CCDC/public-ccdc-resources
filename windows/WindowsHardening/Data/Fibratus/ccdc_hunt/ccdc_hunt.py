@@ -40,12 +40,27 @@ from contextlib import contextmanager
 # ----------------------------------------------------------------------------
 # Tunables. EDIT TEAM_SUBNETS before the competition.
 # ----------------------------------------------------------------------------
+# Addresses in these networks count as your own. beacon and exfil ignore traffic
+# to them and auth_burst ignores connections from them, so add your internal
+# subnets (including the Splunk/log server) or a log forwarder looks like a beacon.
 TEAM_SUBNETS = [
     '127.0.0.0/8',
     '169.254.0.0/16',
     '224.0.0.0/4',
     # '10.120.0.0/24',   # <- add your team's internal subnets here
 ]
+
+# Monitoring and log agents: never suspended or killed, and ignored by beacon and
+# exfil (they send steady, large traffic to the log server by design).
+MONITORING_AGENTS = {
+    'splunkd.exe', 'splunk.exe', 'splunk-winevtlog.exe', 'splunk-admon.exe',
+    'splunk-netmon.exe', 'splunk-perfmon.exe', 'splunk-powershell.exe',
+    'splunk-regmon.exe', 'splunk-winhostinfo.exe', 'splunk-winprintmon.exe',
+    'splunk-monitornohandle.exe', 'splunk-wmi.exe',
+    'wazuh-agent.exe', 'ossec-agent.exe', 'nxlog.exe',
+    'clamd.exe', 'freshclam.exe', 'clamscan.exe',
+    'sysmon.exe', 'sysmon64.exe', 'fibratus.exe',
+}
 
 AUTH_PORTS = {21, 22, 88, 135, 139, 389, 445, 636, 1433, 3389, 5985, 5986}
 
@@ -57,7 +72,7 @@ BEACON_IGNORE = {
     'svchost.exe', 'msmpeng.exe', 'mssense.exe', 'chrome.exe', 'msedge.exe',
     'firefox.exe', 'onedrive.exe', 'teams.exe', 'ms-teams.exe', 'searchapp.exe',
     'fibratus.exe', 'lsass.exe', 'compattelrunner.exe', 'wuauclt.exe',
-}
+} | MONITORING_AGENTS
 
 DNS_WINDOW = 60.0
 DNS_UNIQUE_SUBDOMAINS = 60
@@ -92,7 +107,7 @@ FILE_IGNORE = {
 
 EXFIL_WINDOW = 300.0
 EXFIL_BYTES = 100 * 1024 * 1024
-EXFIL_IGNORE = {'svchost.exe', 'msmpeng.exe', 'onedrive.exe', 'fibratus.exe'}
+EXFIL_IGNORE = {'svchost.exe', 'msmpeng.exe', 'onedrive.exe'} | MONITORING_AGENTS
 
 ALERT_COOLDOWN = 900.0            # seconds before the same detector/key alerts again
 
@@ -133,11 +148,11 @@ PROTECTED_PROCESSES = {
     'system', 'registry', 'smss.exe', 'csrss.exe', 'wininit.exe', 'winlogon.exe',
     'services.exe', 'lsass.exe', 'lsaiso.exe', 'svchost.exe', 'fontdrvhost.exe',
     'dwm.exe', 'explorer.exe', 'spoolsv.exe', 'msmpeng.exe', 'nissrv.exe', 'mssense.exe',
-    'sysmon.exe', 'sysmon64.exe', 'fibratus.exe', 'vmtoolsd.exe', 'conhost.exe',
+    'vmtoolsd.exe', 'conhost.exe',
     'w3wp.exe', 'httpd.exe', 'nginx.exe', 'php-cgi.exe', 'java.exe', 'tomcat9.exe',
     'sqlservr.exe', 'mysqld.exe', 'postgres.exe', 'dns.exe', 'ntfrs.exe', 'dfsrs.exe',
     'ismserv.exe', 'certsrv.exe', 'dhcpserver.exe', 'inetinfo.exe', 'ftpsvc.exe',
-}
+} | MONITORING_AGENTS
 
 KILL_DELAY = 20.0                  # max seconds to wait for evidence before killing
 CCDC_DIR = r'C:\ccdc\ccdc_hunt'

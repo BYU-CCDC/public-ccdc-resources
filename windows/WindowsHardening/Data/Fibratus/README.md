@@ -9,6 +9,7 @@ Everything Fibratus loads on our Windows hosts, in one place:
 | `yara/yara-rules/` | yara-rules/rules picks not covered by the two above (powerkatz, kirbi, PtH, pwdump, Meterpreter, DoublePulsar, …) | 10 |
 | `yara/ccdc-custom/` | Our rules for the gaps: Chisel, ligolo-ng, Havoc, Covenant, Mythic Apollo/Athena, ForgeCert, Whisker, PassTheCert, PrintSpoofer, EfsPotato, nishang, PowerShell TCP shells, powercat, PowerShell keyloggers, native keyloggers | 1 (16 rules) |
 | `v3-rules/` | 29 behavior rules (Fibratus YAML): 24 from the Dec 8 gap analysis, plus 5 for DLL hijacking and keyloggers added Dec 10. See its own README | 29 |
+| `ccdc_hunt/` | The `ccdc_hunt` filament (beaconing, bursts, volumes) with its evidence/response helper and self-test. `Install-Fibratus` installs it; `Start-FibratusHunt` runs it. See its own README | 4 |
 | `tools/validate_yara.py` | Checks a YARA folder the way Fibratus loads it. Run it before every change | |
 | `licenses/` | Elastic License 2.0, DRL 1.1, GPLv2. Internal use is fine; keep these with the rules | |
 
