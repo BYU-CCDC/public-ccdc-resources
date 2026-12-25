@@ -77,6 +77,7 @@ tgz_9_0_9="https://download.splunk.com/products/universalforwarder/releases/9.0.
 
 AUDITD_SUCCESSFUL=false
 SNOOPY_SUCCESSFUL=false
+INTEGRITY_CHECK="SKIPPED (indexer mode)"
 SYSMON_SUCCESSFUL=false
 OSSEC_SUCCESSFUL=false
 SUCCESSFUL_MONITORS=()
@@ -861,6 +862,199 @@ function final_restart_splunk {
     echo
 }
 
+function install_integrity_selinux_policy {
+    if command -v selinuxenabled >/dev/null 2>&1; then
+        selinuxenabled || return 0
+    elif [[ ! -e /sys/fs/selinux/enforce ]]; then
+        return 0
+    fi
+
+    if ! command -v semodule >/dev/null 2>&1; then
+        log_error "SELinux is enabled but semodule is missing. Install policycoreutils and rerun."
+        return 1
+    fi
+
+    local selinux_tmp
+    local status=0
+    selinux_tmp=$(mktemp -d) || return 1
+
+    cat > "$selinux_tmp/auditd_integrity.cil" <<'EOF' || status=$?
+(allow auditd_t admin_home_t (file (getattr open read)))
+(allow auditd_t var_log_t (file (open)))
+EOF
+
+    if (( status == 0 )); then
+        semodule -i "$selinux_tmp/auditd_integrity.cil" || status=$?
+    fi
+
+    rm -rf -- "$selinux_tmp"
+
+    if (( status != 0 )); then
+        log_error "Failed to write or install the integrity monitoring SELinux policy"
+        return 1
+    fi
+
+    log_info "Installed the integrity monitoring SELinux policy"
+}
+
+function check_integrity_alert {
+    local config=/etc/ssh/sshd_config
+    local alerts=/var/log/integrity-alerts.jsonl
+    local original_size marker comment result=1
+
+    [[ -f "$config" && ! -L "$config" && -f "/root/clean$config" ]] || return 2
+
+    original_size=$(stat -c %s -- "$config") || return 1
+    marker="integrity-test-$(date +%s%N)"
+    printf -v comment '\n# %s\n' "$marker"
+    printf '%s' "$comment" | tee -a -- "$config" >/dev/null || return 1
+
+    sleep 3
+    if grep -Fq -- "$marker" "$alerts"; then
+        result=0
+    fi
+
+    if [[ $(stat -c %s -- "$config") != "$((original_size + ${#comment}))" ]] ||
+       ! tail -c "${#comment}" -- "$config" | cmp -s - <(printf '%s' "$comment"); then
+        log_error "SSH config changed during the check. Remove the comment containing $marker manually."
+        return 1
+    fi
+
+    truncate -c -s "$original_size" -- "$config" || return 1
+    return "$result"
+}
+
+function enable_integrity_audit_rules {
+    local rule_file active_rules
+    local changed=false
+    local never_task='^[[:space:]]*-[aA][[:space:]]+(never,task|task,never)[[:space:]]*(#.*)?$'
+
+    for rule_file in /etc/audit/rules.d/*.rules; do
+        [[ -f "$rule_file" ]] || continue
+        if grep -Eq -- "$never_task" "$rule_file"; then
+            sed -Ei "/$never_task/s/^/# /" "$rule_file" || return 1
+            log_info "Commented out the blanket never,task rule in $rule_file"
+            changed=true
+        fi
+    done
+
+    if [[ "$changed" == true ]] && ! augenrules --load; then
+        log_error "Could not reload the audit rules. Check auditctl -s for immutable mode."
+        return 1
+    fi
+
+    # A rule loaded only at runtime may still be active.
+    active_rules=$(auditctl -l) || return 1
+    if grep -Eq -- "$never_task" <<< "$active_rules"; then
+        if ! auditctl -d never,task; then
+            log_error "Could not remove the active never,task rule. Check auditctl -s for immutable mode."
+            return 1
+        fi
+        log_info "Removed the active blanket never,task rule"
+    fi
+}
+
+function setup_integrity_forwarding {
+    local plugin=/usr/local/sbin/integrity-plugin.sh
+    local config=/etc/audit/plugins.d/integrity.conf
+    local alerts=/var/log/integrity-alerts.jsonl
+    local plugin_tmp
+
+    if [[ ! -x /usr/bin/python3 ]]; then
+        install_package python3 || return 1
+    fi
+
+    plugin_tmp=$(mktemp) || return 1
+    if ! download_or_local "$GITHUB_URL/log/auditd/integrity-plugin.sh" "$plugin_tmp" ||
+       [[ $(head -n 1 "$plugin_tmp") != '#!/bin/bash' ]] ||
+       ! bash -n "$plugin_tmp" ||
+       ! install -o root -g root -m 0750 "$plugin_tmp" "$plugin"; then
+        rm -f -- "$plugin_tmp"
+        log_error "Failed to download or install the integrity plugin"
+        return 1
+    fi
+    rm -f -- "$plugin_tmp"
+
+    # Add host-specific SSH, web, and custom audit watch files to this list.
+    local file
+    local baseline_files=(
+        /etc/ssh/sshd_config
+        /etc/ssh/sshd_config.d/*.conf
+        /etc/profile
+        /etc/profile.d/*.sh
+        /etc/sudoers
+        /etc/sudoers.d/*
+        /etc/systemd/system/*.{service,timer,socket,path}
+        /etc/systemd/system/*.d/*.conf
+        /etc/pam.d/*
+        /etc/passwd
+        /etc/modprobe.conf
+        /etc/modprobe.d/*.conf
+        # /home/admin/.ssh/authorized_keys
+        # /var/www/html/index.html
+        # /etc/example.conf
+    )
+
+    if [[ -L /root/clean ]] || ! install -d -o root -g root -m 0755 /root/clean; then
+        log_error "Could not create /root/clean for integrity baselines"
+        return 1
+    fi
+
+    for file in "${baseline_files[@]}"; do
+        # Skip missing files, paths the plugin cannot use, and existing baselines.
+        [[ -f "$file" && "$file" == /* && "$file" != *[[:space:]]* ]] || continue
+        [[ $(realpath -e -- "$file") == "$file" ]] || continue
+        [[ ! -e "/root/clean$file" && ! -L "/root/clean$file" ]] || continue
+
+        if ! (cd / && cp -p --parents -- "${file#/}" /root/clean/); then
+            log_error "Could not save an integrity baseline for $file"
+            return 1
+        fi
+    done
+
+    # Create the log before registering the monitor. Preserve existing alerts.
+    if [[ ! -e "$alerts" ]]; then
+        install -o root -g root -m 0640 /dev/null "$alerts" || return 1
+    fi
+    setfacl -m "u:${SPLUNK_USERNAME}:r" "$alerts" || return 1
+
+    cat > "$config" <<'EOF' || return 1
+active = yes
+direction = out
+path = /usr/local/sbin/integrity-plugin.sh
+type = always
+format = string
+EOF
+    chown root:root "$config" || return 1
+    chmod 0640 "$config" || return 1
+
+    install_integrity_selinux_policy || return 1
+    service auditd restart || return 1
+    enable_integrity_audit_rules || return 1
+
+    local inputs
+    if ! inputs=$(sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" btool inputs list); then
+        log_error "Could not inspect the Splunk input configuration"
+        return 1
+    fi
+
+    if grep -Fxq -- "[monitor://$alerts]" <<< "$inputs"; then
+        log_info "Reusing the existing Splunk monitor for $alerts"
+    else
+        sudo -H -u "$SPLUNK_USERNAME" "$SPLUNK_HOME/bin/splunk" \
+            add monitor "$alerts" -index nix -sourcetype integrity_json || return 1
+        log_info "Configured Splunk monitoring for $alerts"
+    fi
+
+    local integrity_status=0
+    check_integrity_alert || integrity_status=$?
+    case "$integrity_status" in
+        0) INTEGRITY_CHECK=PASS ;;
+        2) INTEGRITY_CHECK="SKIPPED (SSH config or baseline unavailable)" ;;
+        *) INTEGRITY_CHECK=FAIL ;;
+    esac
+}
+
 function install_additional_logging {
     print_banner "Installing Additional Logging Sources"
     log_info "Installing:"
@@ -874,8 +1068,18 @@ function install_additional_logging {
     ./auditd.sh
     if [ $? -ne 0 ]; then
         log_error "Auditd failed to install; please rerun ./auditd.sh later"
+        if [[ "$INDEXER" != true ]]; then
+            INTEGRITY_CHECK="SKIPPED (auditd setup failed)"
+        fi
     else
         AUDITD_SUCCESSFUL=true
+
+        if [[ "$INDEXER" != true ]]; then
+            if ! setup_integrity_forwarding; then
+                log_error "Failed to set up integrity forwarding"
+                exit 1
+            fi
+        fi
     fi
     # Give splunk group read permissions to audit logs
     # TODO: switch to splunk group instead of splunk user
@@ -919,6 +1123,11 @@ function main {
     echo "Summary of installation:"
     echo "   Auditd successful? $(print_true_false $AUDITD_SUCCESSFUL)"
     echo "   Snoopy successful? $(print_true_false $SNOOPY_SUCCESSFUL)"
+    local fim_verified=false
+    if [[ "$INTEGRITY_CHECK" == PASS ]]; then
+        fim_verified=true
+    fi
+    echo "   FIM plugin verified? $(print_true_false "$fim_verified")"
     # echo "   Sysmon successful? $SYSMON_SUCCESSFUL"
     echo
 }

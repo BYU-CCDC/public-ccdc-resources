@@ -1,0 +1,51 @@
+name: COM object hijacked to a user-writable path
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e28
+version: 1.0.0
+description: |
+  Identifies COM class registrations (InprocServer32 / LocalServer32 / ScriptletURL) pointing at
+  user-writable folders. Per-user (HKCU) registrations override machine ones, so this gives
+  persistence that loads the attacker DLL into explorer, mmc or a scheduled task host.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1546
+  technique.name: Event Triggered Execution
+  technique.ref: https://attack.mitre.org/techniques/T1546/
+  subtechnique.id: T1546.015
+  subtechnique.name: Component Object Model Hijacking
+  subtechnique.ref: https://attack.mitre.org/techniques/T1546/015/
+condition: >
+  set_value and
+  (
+    (registry.path imatches ('*\\Classes\\CLSID\\*\\InprocServer32*', '*_Classes\\CLSID\\*\\InprocServer32*',
+                             '*\\Classes\\CLSID\\*\\LocalServer32*', '*_Classes\\CLSID\\*\\LocalServer32*') and
+     registry.data imatches
+            (
+              '*\\Users\\*',
+              '*\\ProgramData\\*',
+              '*\\Windows\\Temp\\*',
+              '*\\Temp\\*',
+              '*\\PerfLogs\\*',
+              '*\\AppData\\*',
+              '*\\inetpub\\*',
+              '\\\\*'
+            ) and
+     registry.data not imatches
+            (
+              '*\\AppData\\Local\\Microsoft\\OneDrive\\*',
+              '*\\AppData\\Local\\Microsoft\\Teams\\*',
+              '*\\AppData\\Local\\Microsoft\\TeamsMeetingAddin\\*'
+            )
+    ) or
+    registry.path imatches ('*\\Classes\\CLSID\\*\\ScriptletURL*', '*_Classes\\CLSID\\*\\ScriptletURL*')
+  ) and
+  ps.exe not imatches
+            (
+              '?:\\Windows\\System32\\msiexec.exe',
+              '?:\\Windows\\SysWOW64\\msiexec.exe'
+            )
+output: >
+  COM registration %registry.path -> %registry.data by %ps.exe
+severity: high
+min-engine-version: 3.0.0

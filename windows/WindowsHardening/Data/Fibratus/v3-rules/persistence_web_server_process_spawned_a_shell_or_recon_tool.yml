@@ -1,0 +1,49 @@
+name: Web server process spawned a shell or recon tool
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e10
+version: 1.0.0
+description: |
+  Identifies IIS, Apache, nginx, PHP, Tomcat/Java, or SQL Server spawning a command
+  interpreter or a common recon/download binary. This is the core webshell signal and
+  the scored web/ecom box is a favorite red team target.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1505
+  technique.name: Server Software Component
+  technique.ref: https://attack.mitre.org/techniques/T1505/
+  subtechnique.id: T1505.003
+  subtechnique.name: Web Shell
+  subtechnique.ref: https://attack.mitre.org/techniques/T1505/003/
+condition: >
+  spawn_process and
+  ps.parent.name iin ('w3wp.exe', 'httpd.exe', 'nginx.exe', 'php-cgi.exe', 'php.exe', 'tomcat.exe', 'tomcat8.exe', 'tomcat9.exe', 'tomcat10.exe', 'java.exe', 'javaw.exe', 'sqlservr.exe') and
+  ps.name iin
+          (
+            'cmd.exe',
+            'powershell.exe',
+            'pwsh.exe',
+            'cscript.exe',
+            'wscript.exe',
+            'mshta.exe',
+            'rundll32.exe',
+            'regsvr32.exe',
+            'certutil.exe',
+            'bitsadmin.exe',
+            'whoami.exe',
+            'net.exe',
+            'net1.exe',
+            'nltest.exe',
+            'systeminfo.exe',
+            'ipconfig.exe',
+            'tasklist.exe',
+            'quser.exe',
+            'curl.exe'
+          )
+output: >
+  Web server %ps.parent.exe spawned %ps.exe: %ps.cmdline
+severity: critical
+# Killing the child leaves the web server running. Uncomment after testing.
+#action:
+#  - name: kill
+min-engine-version: 3.0.0

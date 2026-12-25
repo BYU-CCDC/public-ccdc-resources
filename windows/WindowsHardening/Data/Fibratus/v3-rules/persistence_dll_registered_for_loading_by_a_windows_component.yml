@@ -1,0 +1,63 @@
+name: DLL registered for loading by a Windows component
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e25
+version: 1.0.0
+description: |
+  Identifies registry writes that make a Windows component load a DLL. Each one runs attacker
+  code inside a trusted process, and several also capture credentials:
+  - ServiceDll: svchost service DLL hijack
+  - AppInit_DLLs / AppCertDlls: loaded into most processes
+  - LSA Security/Authentication/Notification Packages: Notification Packages are password filters
+    that receive every password change in cleartext, including the team's own rotations
+  - Network provider ProviderPath / ProviderOrder: NPPSpy-style capture of every logon password
+  - DNS ServerLevelPluginDll: DnsAdmins privilege escalation on a DC (also via dnscmd)
+  - NTDS DirectoryServiceExtPath, W32Time time providers, print providers, IFEO VerifierDlls,
+    WinSock AutodialDLL, Winlogon Notify
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1574
+  technique.name: Hijack Execution Flow
+  technique.ref: https://attack.mitre.org/techniques/T1574/
+condition: >
+  (set_value and
+   registry.path imatches
+            (
+              '*\\Services\\*\\Parameters\\ServiceDll',
+              '*\\Services\\*\\ServiceDll',
+              '*\\Windows NT\\CurrentVersion\\Windows\\AppInit_DLLs',
+              '*\\Control\\Session Manager\\AppCertDlls\\*',
+              '*\\Control\\Lsa\\Security Packages',
+              '*\\Control\\Lsa\\Authentication Packages',
+              '*\\Control\\Lsa\\Notification Packages',
+              '*\\Control\\Lsa\\OSConfig\\Security Packages',
+              '*\\Services\\*\\NetworkProvider\\ProviderPath',
+              '*\\Control\\NetworkProvider\\Order\\ProviderOrder',
+              '*\\Services\\DNS\\Parameters\\ServerLevelPluginDll',
+              '*\\Services\\NTDS\\DirectoryServiceExtPath',
+              '*\\Services\\W32Time\\TimeProviders\\*\\DllName',
+              '*\\Control\\Print\\Providers\\*\\Name',
+              '*\\Image File Execution Options\\*\\VerifierDlls',
+              '*\\Services\\WinSock2\\Parameters\\AutodialDLL',
+              '*\\Windows NT\\CurrentVersion\\Winlogon\\Notify\\*\\DllName'
+            ) and
+   ps.exe not imatches
+            (
+              '?:\\Windows\\servicing\\TrustedInstaller.exe',
+              '?:\\Windows\\WinSxS\\*\\TiWorker.exe',
+              '?:\\Windows\\System32\\msiexec.exe',
+              '?:\\Windows\\SysWOW64\\msiexec.exe'
+            )
+  ) or
+  (set_value and
+   registry.path imatches '*\\Windows NT\\CurrentVersion\\Windows\\LoadAppInit_DLLs' and
+   registry.data = '1'
+  ) or
+  (spawn_process and
+   ps.name ~= 'dnscmd.exe' and
+   ps.cmdline imatches '*serverlevelplugindll*'
+  )
+output: >
+  DLL registration %registry.path = %registry.data by %ps.exe %ps.cmdline
+severity: high
+min-engine-version: 3.0.0

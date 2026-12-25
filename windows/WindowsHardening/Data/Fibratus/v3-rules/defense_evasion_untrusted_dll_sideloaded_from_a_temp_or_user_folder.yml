@@ -1,0 +1,38 @@
+name: Untrusted DLL sideloaded from a temp or user folder
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e27
+version: 1.0.0
+description: |
+  Extends the stock "Untrusted DLL loaded from unusual directory" rule to folders it leaves out:
+  Windows\Temp, user Temp, Desktop, Downloads, C:\Temp and the web root. It fires when a trusted
+  signed executable loads an unsigned or untrusted DLL from its own folder, which is the classic
+  sideload. Installer bootstrappers in Temp can trigger it while the team installs agents.
+labels:
+  tactic.id: TA0005
+  tactic.name: Defense Evasion
+  tactic.ref: https://attack.mitre.org/tactics/TA0005/
+  technique.id: T1574
+  technique.name: Hijack Execution Flow
+  technique.ref: https://attack.mitre.org/techniques/T1574/
+  subtechnique.id: T1574.002
+  subtechnique.name: DLL Side-Loading
+  subtechnique.ref: https://attack.mitre.org/techniques/T1574/002/
+condition: >
+  load_dll and
+  ps.exe != '' and
+  dir(dll.path) ~= dir(ps.exe) and
+  ps.signature.trusted = true and
+  (dll.signature.exists = false or dll.signature.trusted = false) and
+  dll.path imatches
+          (
+            '?:\\Windows\\Temp\\*',
+            '?:\\Users\\*\\AppData\\Local\\Temp\\*',
+            '?:\\Users\\*\\Desktop\\*',
+            '?:\\Users\\*\\Downloads\\*',
+            '?:\\Temp\\*',
+            '?:\\Tmp\\*',
+            '?:\\inetpub\\*'
+          )
+output: >
+  Signed %ps.exe loaded untrusted DLL %dll.path from its own folder
+severity: medium
+min-engine-version: 3.0.0

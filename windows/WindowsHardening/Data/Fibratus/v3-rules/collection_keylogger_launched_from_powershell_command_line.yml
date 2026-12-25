@@ -1,0 +1,35 @@
+name: Keylogger launched from PowerShell command line
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e29
+version: 1.0.0
+description: |
+  Identifies PowerShell started with known keylogger functions or keyboard-state APIs on its
+  command line. Fibratus cannot see keyboard hook or GetAsyncKeyState calls directly, so the
+  YARA rules CCDC_Keylogger_PowerShell and CCDC_Keylogger_Native_KeyNames cover scripts loaded
+  into memory and dropped binaries.
+labels:
+  tactic.id: TA0009
+  tactic.name: Collection
+  tactic.ref: https://attack.mitre.org/tactics/TA0009/
+  technique.id: T1056
+  technique.name: Input Capture
+  technique.ref: https://attack.mitre.org/techniques/T1056/
+  subtechnique.id: T1056.001
+  subtechnique.name: Keylogging
+  subtechnique.ref: https://attack.mitre.org/techniques/T1056/001/
+condition: >
+  spawn_process and
+  (ps.name iin ('powershell.exe', 'pwsh.exe', 'powershell_ise.exe') or ps.pe.file.name iin ('PowerShell.EXE', 'pwsh.dll')) and
+  ps.cmdline imatches
+          (
+            '*Get-Keystrokes*',
+            '*GetAsyncKeyState*',
+            '*SetWindowsHookEx*',
+            '*GetKeyboardState*',
+            '*Keylogger*',
+            '*keylog*',
+            '*Start-KeyLogger*'
+          )
+output: >
+  Keylogger in PowerShell command line by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: critical
+min-engine-version: 3.0.0

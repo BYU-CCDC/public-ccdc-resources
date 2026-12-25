@@ -1,0 +1,26 @@
+name: Service stopped or disabled, or host shutdown
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e23
+version: 1.0.0
+description: |
+  Identifies services being stopped, disabled, or deleted and hosts being shut down or
+  rebooted from the command line. In CCDC this is how scored services go down. Your
+  own hardening will fire it too; the point is a timeline of who stopped what.
+labels:
+  tactic.id: TA0040
+  tactic.name: Impact
+  tactic.ref: https://attack.mitre.org/tactics/TA0040/
+  technique.id: T1489
+  technique.name: Service Stop
+  technique.ref: https://attack.mitre.org/techniques/T1489/
+condition: >
+  spawn_process and
+  (
+    (ps.name ~= 'sc.exe' and ps.cmdline imatches ('* stop *', '*start*disabled*', '* delete *')) or
+    (ps.name iin ('net.exe', 'net1.exe') and ps.cmdline imatches '* stop *') or
+    (ps.name ~= 'shutdown.exe' and ps.cmdline imatches ('*/s*', '*/r*', '*-s*', '*-r*')) or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches ('*Stop-Service*', '*Set-Service*Disabled*', '*Stop-Computer*', '*Restart-Computer*'))
+  )
+output: >
+  Service or host disruption by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: medium
+min-engine-version: 3.0.0

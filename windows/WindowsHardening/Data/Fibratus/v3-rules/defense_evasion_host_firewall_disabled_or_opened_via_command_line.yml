@@ -1,0 +1,37 @@
+name: Host firewall disabled or opened via command line
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e12
+version: 1.0.0
+description: |
+  Identifies Windows Defender Firewall being turned off, stopped, or reset, either from
+  netsh/PowerShell/sc or by a direct registry write that does not go through the
+  firewall service. Your default-deny host firewall is a scored inject, so treat
+  this as urgent.
+labels:
+  tactic.id: TA0005
+  tactic.name: Defense Evasion
+  tactic.ref: https://attack.mitre.org/tactics/TA0005/
+  technique.id: T1562
+  technique.name: Impair Defenses
+  technique.ref: https://attack.mitre.org/techniques/T1562/
+  subtechnique.id: T1562.004
+  subtechnique.name: Disable or Modify System Firewall
+  subtechnique.ref: https://attack.mitre.org/techniques/T1562/004/
+condition: >
+  (spawn_process and
+   (
+     (ps.name ~= 'netsh.exe' and ps.cmdline imatches
+                ('*advfirewall*state*off*', '*advfirewall*reset*', '*firewall*opmode*disable*', '*advfirewall*firewallpolicy*allowinbound*')) or
+     (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches
+                ('*Set-NetFirewallProfile*-Enabled*False*', '*Set-NetFirewallProfile*-Enabled*0*', '*Set-NetFirewallProfile*-DefaultInboundAction*Allow*')) or
+     (ps.name iin ('sc.exe', 'net.exe', 'net1.exe') and ps.cmdline imatches ('*stop*mpssvc*', '*config*mpssvc*disabled*', '*stop*bfe*'))
+   )
+  ) or
+  (set_value and
+   registry.path imatches '*\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\*Profile\\EnableFirewall' and
+   registry.data = '0' and
+   ps.name not iin ('svchost.exe', 'mmc.exe')
+  )
+output: >
+  Host firewall tampering by %ps.username via %ps.exe: %ps.cmdline %registry.path
+severity: high
+min-engine-version: 3.0.0

@@ -13,28 +13,22 @@
         'Invoke-WindowsHardening'
         'Invoke-DomainHardening'
         'Invoke-HardeningMenu'
+        'Invoke-LocalHardening'
+
+        # -- Public/GPO/Local/ ---------------------------------------------------
+        'Restore-LocalHardeningSection'
 
         # -- Public/Backups/ --------------------------------------------------
         'New-HardeningVssSnapshot'
 
-        # -- Public/GPO/ -----------------------------------------------------
+        # -- Public/GPO/Domain/ -----------------------------------------------------
         'Backup-DomainGpos'
-        'Link-DcAllowAdGpo'
-        'Link-DomainFirewallGpo'
-        'Link-DomainSplunkOutboundGpo'
-        'Link-DomainGpoUpdateInterval'
-        'Link-DomainGoodGpo'
-        'Link-DomainAuditGpo'
-        'Link-ServerRoleGpo'
-        'Link-ServerWinRMGpo'
+        'Link-DomainAdvancedAuditGpos'
         'Link-ServerServiceGpo'
-        'Link-SqlBrowserGpo'
-        'Link-WebBrowsingGpo'
         'Add-DomainFirewallPortRule'
         'Remove-DomainFirewallPortRule'
 
         # -- Public/Users/ ---------------------------------------------------
-        'Invoke-UserHardening'
         'Set-ZuluPassword'
         'Write-ZuluLog'
         'Set-UserPassword'
@@ -42,33 +36,26 @@
         'Create-CCDCUsers'
         'New-ADUserAccount'
         'Remove-AdminUsers'
-        'Remove-RDPUsers'
-        'Add-RDPUsers'
-        'Protect-Mimikatz'
 
         # -- Public/Network/ -------------------------------------------------
-        'Invoke-NetworkHardening'
         'Set-FirewallConfiguration'
-        'Mitigate-ZeroLogon'
-        'Add-FirewallPort'
-        'Get-FirewallPortOptions'
-        'Remove-RemoteManagement'
 
         # -- Public/Services/ ------------------------------------------------
-        'Invoke-ServiceHardening'
-        'Disable-UnusedNetworkProtocols'
-        'Mitigate-EternalBlue'
-        'Set-RestrictedExecutionPolicy'
+        'Enable-Defender'
+        'Disable-LegacyRemoteTools'
+        'Install-AppControl'
 
         # -- Public/TH-IR/ ----------------------------------------------------
         'Install-Splunk'
-        'Enable-AdvancedAuditing'
+        'Install-SysInternals'
         'Install-Fibratus'
-        'Start-FibratusHunt'
-        'Get-FibratusCase'
+        'Install-NXLog'
+        'Invoke-Autoruns'
+
+        # -- Public/Inject/ ---------------------------------------------------
+        'Install-Edge'
 
         # -- Public/Patching/ ------------------------------------------------
-        'Install-EternalBluePatch'
 
         # -- Public/Messages/ - logging & prompts ----------------------------
         'Start-HardeningLog'
@@ -85,27 +72,26 @@
         # -- Public/Helpers/ -------------------------------------------------
         'Initialize-System'
         'Initialize-Context'
-        'Get-HardeningContext'
         'Test-Prerequisites'
         'Test-IsDomainController'
         'Get-OperatingSystemInfo'
         'Invoke-HardeningOperation'
         'Get-FileFromUrl'
         'Set-RegistryValue'
-        'Show-Users'
         'New-Password'
         'ConvertTo-WordIndex'
         'Test-IsAdministrator'
         'ConvertTo-PortList'
         'Test-HostAddress'
 
+        # -- Public/Injects - Inject Scripts ---------------------------------------------
+        'Set-Banner'
+        'Install-Clamav'
+        'Initialize-ClamAVConfiguration'
+        'Install-Wazuh'
+
         # -- Dev/ - experimental ---------------------------------------------
-        'Backup-WindowsState'
-        'Restore-WindowsState'
-        'Get-LSARegistryValues'
-        'Restore-LSAValues'
-        'Restore-RegistrySecurityValues'
-        'Install-NXLog'
+        'Install-HardeningKitty'
     )
 
     AliasesToExport = @()

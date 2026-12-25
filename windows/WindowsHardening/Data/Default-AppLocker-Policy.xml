@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppLockerPolicy Version="1">
+  <RuleCollection Type="Exe" EnforcementMode="NotConfigured">
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000009" Name="(Default Rule) Administrators can run all files" Description="Allows members of the Administrators group to run all applications." UserOrGroupSid="S-1-5-32-544" Action="Allow">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000001" Name="(Default Rule) All users can run files in the Windows folder" Description="Allows everyone to run applications in the Windows folder." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000002" Name="(Default Rule) All users can run files in Program Files" Description="Allows everyone to run applications in Program Files." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*" /></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+  <RuleCollection Type="Msi" EnforcementMode="NotConfigured">
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-00000000000A" Name="(Default Rule) Administrators can run all Windows Installer files" Description="Allows members of the Administrators group to run all Windows Installer files." UserOrGroupSid="S-1-5-32-544" Action="Allow">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+    </FilePathRule>
+    <FilePublisherRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000003" Name="(Default Rule) All users can run digitally signed Windows Installer files" Description="Allows everyone to run digitally signed Windows Installer files." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePublisherCondition PublisherName="*" ProductName="*" BinaryName="*"><BinaryVersionRange LowSection="0.0.0.0" HighSection="*" /></FilePublisherCondition></Conditions>
+    </FilePublisherRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000004" Name="(Default Rule) All users can run Windows Installer files in Windows Installer folder" Description="Allows everyone to run Windows Installer files in the Windows Installer folder." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\Installer\*" /></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+  <RuleCollection Type="Script" EnforcementMode="NotConfigured">
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-00000000000B" Name="(Default Rule) Administrators can run all scripts" Description="Allows members of the Administrators group to run all scripts." UserOrGroupSid="S-1-5-32-544" Action="Allow">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000005" Name="(Default Rule) All users can run scripts in the Windows folder" Description="Allows everyone to run scripts in the Windows folder." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000006" Name="(Default Rule) All users can run scripts in Program Files" Description="Allows everyone to run scripts in Program Files." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*" /></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+  <RuleCollection Type="Dll" EnforcementMode="NotConfigured">
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-00000000000C" Name="(Default Rule) Administrators can load all DLLs" Description="Allows members of the Administrators group to load all DLLs." UserOrGroupSid="S-1-5-32-544" Action="Allow">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000007" Name="(Default Rule) All users can load DLLs in the Windows folder" Description="Allows everyone to load DLLs in the Windows folder." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="A4F9C3E1-7A2D-4D9A-9B13-000000000008" Name="(Default Rule) All users can load DLLs in Program Files" Description="Allows everyone to load DLLs in Program Files." UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*" /></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+</AppLockerPolicy>

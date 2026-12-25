@@ -1,0 +1,26 @@
+name: Service created or reconfigured via command line
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e02
+version: 1.0.0
+description: |
+  Identifies sc.exe or PowerShell creating a service or changing its binary path. Expect
+  some blue team noise during hardening; tune by excluding your admin account in ps.username.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1543
+  technique.name: Create or Modify System Process
+  technique.ref: https://attack.mitre.org/techniques/T1543/
+  subtechnique.id: T1543.003
+  subtechnique.name: Windows Service
+  subtechnique.ref: https://attack.mitre.org/techniques/T1543/003/
+condition: >
+  spawn_process and
+  (
+    ((ps.name ~= 'sc.exe' or ps.pe.file.name ~= 'sc.exe') and ps.cmdline imatches ('*create*binpath*', '*config*binpath*')) or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches ('*New-Service*', '*Set-Service*-BinaryPathName*'))
+  )
+output: >
+  Service created or modified by %ps.parent.exe: %ps.cmdline
+severity: medium
+min-engine-version: 3.0.0
