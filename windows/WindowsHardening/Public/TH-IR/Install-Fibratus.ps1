@@ -16,10 +16,13 @@ function Install-Fibratus {
            helper and self-test into C:\ProgramData\ccdc-fibratus.
         3. Removes the 'Fibratus Event Stream' scheduled task left by the old installer, sets the
            Fibratus service to start automatically, and restarts it.
+        4. Reports where the alerts go. Rule and hunt alerts are written to the Application event
+           log (source Fibratus); a Splunk UF or NXLog set up by Install-Splunk / Install-NXLog
+           already forwards that log, so nothing is added to their configuration.
 
-        The service runs Fibratus's built-in rules; their alerts go to the Application event log
-        (source Fibratus). To hunt with the filament use Start-FibratusHunt; to read its evidence
-        use Get-FibratusCase. Downloads from api.github.com and github.com (release assets).
+        The service runs Fibratus's built-in rules. To hunt with the filament use
+        Start-FibratusHunt; to read its evidence use Get-FibratusCase. Downloads from
+        api.github.com and github.com (release assets).
     .PARAMETER State
         Existing run state to thread through (default: a fresh state for this run).
     .EXAMPLE
@@ -114,6 +117,43 @@ function Install-Fibratus {
         Write-Status -Level Success 'Fibratus service is running (alerts in the Application event log)' -State $State
         if ((Invoke-FibratusCli list filaments) -notmatch 'ccdc_hunt') {
             Write-Status -Level Warning 'Fibratus does not list the ccdc_hunt filament; Start-FibratusHunt will not work.' -State $State
+        }
+
+        # ---------------- 5. Where the alerts go ----------------
+        # Rule and hunt alerts are written to the Application log as source Fibratus. The team's
+        # Splunk UF (Install-Splunk) and NXLog (Install-NXLog) setups already forward that log, so
+        # this only reports; a second Application input would duplicate or filter the team's.
+        $uf = Get-CimInstance Win32_Service -Filter "Name='SplunkForwarder'"
+        if ($uf -and $uf.PathName -match '^"?(.+?)\\bin\\splunkd\.exe') {
+            $splunk = Join-Path $Matches[1] 'bin\splunk.exe'
+            function Get-SplunkInput([string]$Stanza) {
+                $ErrorActionPreference = 'Continue'
+                & $splunk btool inputs list $Stanza 2>&1 | Out-String
+            }
+            $conf = Get-SplunkInput 'WinEventLog://Application'
+            if ($conf -match '(?m)^disabled\s*=\s*(0|false)\s*$') {
+                # The Windows add-on sets the index on the parent [WinEventLog] stanza.
+                $index = '*'
+                foreach ($text in $conf, (Get-SplunkInput 'WinEventLog')) {
+                    if ($text -match '(?m)^index\s*=\s*(\S+)\s*$' -and $Matches[1] -ne 'default') { $index = $Matches[1]; break }
+                }
+                Write-Status -Level Success "Splunk UF forwards the Application log, so Fibratus alerts reach Splunk. Search: index=$index SourceName=Fibratus" -State $State
+            } else {
+                Write-Status -Level Warning 'Splunk UF does not collect the Application log, so Fibratus alerts will not reach Splunk. Install-Splunk sets that up.' -State $State
+            }
+        }
+        $nx = Get-CimInstance Win32_Service -Filter "Name='nxlog'"
+        if ($nx) {
+            $nxRoots = @(if ($nx.PathName -match '^"?(.+?)\\nxlog\.exe') { $Matches[1] }) + @(Join-Path $env:ProgramFiles 'nxlog')
+            $nxConf = $nxRoots | ForEach-Object { Join-Path $_ 'conf\nxlog.conf' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+            if ($nxConf -and (Get-Content -LiteralPath $nxConf -Raw) -match 'im_msvistalog') {
+                Write-Status -Level Success 'NXLog forwards the Windows event logs, so Fibratus alerts reach Graylog. Search: SourceName:Fibratus' -State $State
+            } else {
+                Write-Status -Level Warning 'NXLog does not read the Windows event logs, so Fibratus alerts will not reach Graylog. Install-NXLog sets that up.' -State $State
+            }
+        }
+        if (-not $uf -and -not $nx) {
+            Write-Status 'No Splunk UF or NXLog on this box: Fibratus alerts stay in the Application log (source Fibratus).' -State $State
         }
     }
 }
