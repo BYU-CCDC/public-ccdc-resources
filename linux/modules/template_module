@@ -1,0 +1,1622 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+__VERBOSITY_2=0
+__GITHUB_URL_3="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/linux/"
+__MOD_DIR_7="/usr/lib/ccdc/modules/"
+# log(message: Text, level: Int)
+log__0_v0() {
+    local message_1506="${1}"
+    local level_1507="${2}"
+    local log_levels_1508=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_2 >= level_1507 )) && $(( __VERBOSITY_2 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_1508[${level_1507}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_1506}"
+    fi
+}
+
+# error(message: Text)
+error__1_v0() {
+    local message_1501="${1}"
+    echo "[ERROR]: ""${message_1501}"
+}
+
+__BACKUP_ROOT_10="/var/ccdc/backups"
+# require_tar()
+require_tar__3_v0() {
+    command -v tar > /dev/null 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "The tar command is required to create or restore backups. Install it before continuing."
+        ret_require_tar3_v0=''
+        return 1
+    fi
+}
+
+# backup_base(module_name: Text, name: Text)
+backup_base__4_v0() {
+    local module_name_1570="${1}"
+    local name_1571="${2}"
+    [[ "${module_name_1570}" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] &&
+      [[ -n "${name_1571}" && "${name_1571}" != .* && "${name_1571}" != */* &&
+         ! "${name_1571}" =~ [[:cntrl:]] ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Invalid module or backup name. Use a module identifier and a nonempty name without slashes, leading dots, or control characters."
+        ret_backup_base4_v0=''
+        return 1
+    fi
+    ret_backup_base4_v0="${__BACKUP_ROOT_10}""/""${module_name_1570}""/""${name_1571}"
+    return 0
+}
+
+# backup_path(module_name: Text, name: Text)
+backup_path__5_v0() {
+    local module_name_1568="${1}"
+    local name_1569="${2}"
+    backup_base__4_v0 "${module_name_1568}" "${name_1569}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup_path5_v0=''
+        return "${__status}"
+    fi
+    ret_backup_path5_v0="${__BACKUP_ROOT_10}""/""${module_name_1568}""/.""${name_1569}"".pending"
+    return 0
+}
+
+# backup_archive_path(module_name: Text, name: Text)
+backup_archive_path__6_v0() {
+    local module_name_1574="${1}"
+    local name_1575="${2}"
+    backup_base__4_v0 "${module_name_1574}" "${name_1575}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup_archive_path6_v0=''
+        return "${__status}"
+    fi
+    local ret_backup_base4_v0__30_12="${ret_backup_base4_v0}"
+    ret_backup_archive_path6_v0="${ret_backup_base4_v0__30_12}"".tar"
+    return 0
+}
+
+# backup_exists(module_name: Text, name: Text)
+backup_exists__7_v0() {
+    local module_name_1572="${1}"
+    local name_1573="${2}"
+    backup_archive_path__6_v0 "${module_name_1572}" "${name_1573}">/dev/null 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup_exists7_v0=0
+        return 0
+    fi
+    local path_1576="${ret_backup_archive_path6_v0}"
+    test -f "${path_1576}" && test ! -L "${path_1576}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup_exists7_v0=0
+        return 0
+    fi
+    ret_backup_exists7_v0=1
+    return 0
+}
+
+# has_backups(module_name: Text)
+has_backups__8_v0() {
+    local module_name_1564="${1}"
+    resolve_backup__18_v0 "${module_name_1564}" "">/dev/null 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_has_backups8_v0=0
+        return 0
+    fi
+    local selected_1577="${ret_resolve_backup18_v0}"
+    ret_has_backups8_v0="$([ "_${selected_1577}" == "_" ]; echo $?)"
+    return 0
+}
+
+# begin_backup(module_name: Text, name: Text)
+begin_backup__9_v0() {
+    local module_name_1579="${1}"
+    local name_1580="${2}"
+    backup_path__5_v0 "${module_name_1579}" "${name_1580}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_begin_backup9_v0=''
+        return "${__status}"
+    fi
+    local path_1581="${ret_backup_path5_v0}"
+    backup_archive_path__6_v0 "${module_name_1579}" "${name_1580}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_begin_backup9_v0=''
+        return "${__status}"
+    fi
+    local archive_1582="${ret_backup_archive_path6_v0}"
+    require_tar__3_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_begin_backup9_v0=''
+        return "${__status}"
+    fi
+    ( umask 077
+        mkdir -p -- "${__BACKUP_ROOT_10}/${module_name_1579}" &&
+        test ! -L "${__BACKUP_ROOT_10}" && test ! -L "${__BACKUP_ROOT_10}/${module_name_1579}" &&
+        test ! -e "${archive_1582}" && test ! -L "${archive_1582}" && mkdir -- "${path_1581}" || exit 1
+        if ! mkdir -- "${path_1581}/entries"; then
+            rmdir -- "${path_1581}"
+            exit 1
+        fi
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Cannot create backup ${path_1581}; existing names, including initial, are never overwritten."
+        ret_begin_backup9_v0=''
+        return 1
+    fi
+}
+
+# abort_backup(module_name: Text, name: Text)
+abort_backup__10_v0() {
+    local module_name_1585="${1}"
+    local name_1586="${2}"
+    backup_path__5_v0 "${module_name_1585}" "${name_1586}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_abort_backup10_v0=''
+        return "${__status}"
+    fi
+    local path_1587="${ret_backup_path5_v0}"
+    backup_archive_path__6_v0 "${module_name_1585}" "${name_1586}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_abort_backup10_v0=''
+        return "${__status}"
+    fi
+    local archive_1588="${ret_backup_archive_path6_v0}"
+    test ! -L "${path_1587}" && test ! -e "${archive_1588}" && test ! -L "${archive_1588}" && rm -rf -- "${path_1587}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Cannot discard a completed backup: ${path_1587}"
+        ret_abort_backup10_v0=''
+        return 1
+    fi
+}
+
+# validate_backup_archive(archive: Text)
+validate_backup_archive__11_v0() {
+    local archive_1596="${1}"
+    local command_1
+    command_1="$(tar -tf "${archive_1596}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Cannot read backup archive: ${archive_1596}"
+        ret_validate_backup_archive11_v0=''
+        return 1
+    fi
+    local listing_1597="${command_1}"
+    printf '%s
+' "${listing_1597}" | (
+        while IFS= read -r member; do
+            while [[ "$member" == ./* ]]; do member=${member#./}; done
+            case "$member" in
+                ''|.) continue ;;
+                /*|..|../*|*/../*|*/..|*//*) exit 1 ;;
+            esac
+            [[ ! "$member" =~ [[:cntrl:]] ]] || exit 1
+        done
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Unsafe relative paths in backup archive: ${archive_1596}"
+        ret_validate_backup_archive11_v0=''
+        return 1
+    fi
+}
+
+# pack_backup_archive(path: Text, archive: Text)
+pack_backup_archive__16_v0() {
+    local path_1594="${1}"
+    local archive_1595="${2}"
+    require_tar__3_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_pack_backup_archive16_v0=''
+        return "${__status}"
+    fi
+    tar -cf "${archive_1595}" -C "${path_1594}" .
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Could not create backup archive: ${archive_1595}"
+        ret_pack_backup_archive16_v0=''
+        return 1
+    fi
+    validate_backup_archive__11_v0 "${archive_1595}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_pack_backup_archive16_v0=''
+        return "${__status}"
+    fi
+}
+
+# finish_backup(module_name: Text, name: Text)
+finish_backup__17_v0() {
+    local module_name_1589="${1}"
+    local name_1590="${2}"
+    backup_path__5_v0 "${module_name_1589}" "${name_1590}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_finish_backup17_v0=''
+        return "${__status}"
+    fi
+    local path_1591="${ret_backup_path5_v0}"
+    backup_archive_path__6_v0 "${module_name_1589}" "${name_1590}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_finish_backup17_v0=''
+        return "${__status}"
+    fi
+    local archive_1592="${ret_backup_archive_path6_v0}"
+    require_tar__3_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_finish_backup17_v0=''
+        return "${__status}"
+    fi
+    test -d "${path_1591}/entries" && test ! -L "${path_1591}" && test ! -e "${archive_1592}" && test ! -L "${archive_1592}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Cannot finish missing or already completed backup: ${path_1591}"
+        ret_finish_backup17_v0=''
+        return 1
+    fi
+    local command_2
+    command_2="$(umask 077; mktemp "${__BACKUP_ROOT_10}/${module_name_1589}/.archive.XXXXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_finish_backup17_v0=''
+        return "${__status}"
+    fi
+    local temporary_1593="${command_2}"
+    pack_backup_archive__16_v0 "${path_1591}" "${temporary_1593}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1598="${__status}"
+        rm -f -- "${temporary_1593}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            error__1_v0 "Cannot remove incomplete archive: ${temporary_1593}"
+        fi
+        error__1_v0 "Could not archive backup ${name_1590}; the previous latest backup is unchanged."
+        ret_finish_backup17_v0=''
+        return "${code_1598}"
+    fi
+    ( umask 077
+        pointer=$(mktemp "${__BACKUP_ROOT_10}/${module_name_1589}/.latest.XXXXXXXX") || exit 1
+        if ! printf '%s
+' "${name_1590}" > "$pointer" || ! ln -- "${temporary_1593}" "${archive_1592}"; then
+            rm -f -- "$pointer"
+            exit 1
+        fi
+        if ! mv -f -- "$pointer" "${__BACKUP_ROOT_10}/${module_name_1589}/.latest"; then
+            rm -f -- "$pointer" "${archive_1592}"
+            exit 1
+        fi
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        rm -f -- "${temporary_1593}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            error__1_v0 "Cannot remove unpublished archive: ${temporary_1593}"
+        fi
+        error__1_v0 "Could not finish backup or record latest: ${path_1591}"
+        ret_finish_backup17_v0=''
+        return 1
+    fi
+    rm -f -- "${temporary_1593}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Backup saved, but temporary archive cleanup failed: ${temporary_1593}"
+    fi
+    rm -rf -- "${path_1591}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        error__1_v0 "Backup saved, but capture directory cleanup failed: ${path_1591}"
+    fi
+    echo "Backup: ${archive_1592}"
+}
+
+# resolve_backup(module_name: Text, name: Text)
+resolve_backup__18_v0() {
+    local module_name_1565="${1}"
+    local name_1566="${2}"
+    local selected_1567="${name_1566}"
+    if [ "$([ "_${selected_1567}" != "_" ]; echo $?)" != 0 ]; then
+        backup_path__5_v0 "${module_name_1565}" "initial"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_resolve_backup18_v0=''
+            return "${__status}"
+        fi
+        local command_3
+        command_3="$(cat -- "${__BACKUP_ROOT_10}/${module_name_1565}/.latest")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            error__1_v0 "No latest backup exists for ${module_name_1565}."
+            ret_resolve_backup18_v0=''
+            return 1
+        fi
+        selected_1567="${command_3}"
+    fi
+    backup_exists__7_v0 "${module_name_1565}" "${selected_1567}"
+    local ret_backup_exists7_v0__226_12="${ret_backup_exists7_v0}"
+    if [ "$(( ! ret_backup_exists7_v0__226_12 ))" != 0 ]; then
+        error__1_v0 "No completed backup named ${selected_1567} exists for ${module_name_1565}."
+        ret_resolve_backup18_v0=''
+        return 1
+    fi
+    ret_resolve_backup18_v0="${selected_1567}"
+    return 0
+}
+
+# restore_backup(module_name: Text, name: Text)
+restore_backup__19_v0() {
+    local module_name_1625="${1}"
+    local name_1626="${2}"
+    resolve_backup__18_v0 "${module_name_1625}" "${name_1626}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore_backup19_v0=''
+        return "${__status}"
+    fi
+    local selected_1627="${ret_resolve_backup18_v0}"
+    backup_archive_path__6_v0 "${module_name_1625}" "${selected_1627}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore_backup19_v0=''
+        return "${__status}"
+    fi
+    local archive_1628="${ret_backup_archive_path6_v0}"
+    require_tar__3_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore_backup19_v0=''
+        return "${__status}"
+    fi
+    validate_backup_archive__11_v0 "${archive_1628}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore_backup19_v0=''
+        return "${__status}"
+    fi
+    ( umask 077
+        snapshot=$(mktemp -d "${__BACKUP_ROOT_10}/${module_name_1625}/.restore.XXXXXXXX") || exit 2
+        trap 'rm -rf -- "$snapshot"' EXIT
+        tar -xpf "${archive_1628}" -C "$snapshot" || exit 2
+        [ -d "$snapshot/entries" ] && [ ! -L "$snapshot/entries" ] || exit 2
+        for entry in "$snapshot"/entries/*; do
+            if [ ! -d "$entry" ]; then
+                [ ! -e "$entry" ] && [ ! -L "$entry" ] || exit 2
+                continue
+            fi
+            [ ! -L "$entry" ] && [ -f "$entry/path" ] && [ ! -L "$entry/path" ] &&
+            [ -f "$entry/state" ] && [ ! -L "$entry/state" ] || exit 2
+            IFS= read -r original < "$entry/path" || exit 2
+            IFS= read -r state < "$entry/state" || exit 2
+            case "$original" in /*) ;; *) exit 2 ;; esac
+            case "$original" in /|*/|*//*|*/../*|*/..|*/./*|*/.) exit 2 ;; esac
+            case "$original" in "${__BACKUP_ROOT_10}"|"${__BACKUP_ROOT_10}/"*) exit 2 ;; esac
+            [[ ! "$original" =~ [[:cntrl:]] ]] || exit 2
+            case "$state" in
+                present) [ -e "$entry/data" ] || [ -L "$entry/data" ] || exit 2 ;;
+                absent) ;;
+                *) exit 2 ;;
+            esac
+        done
+        for entry in "$snapshot"/entries/*; do
+            [ -d "$entry" ] || continue
+            IFS= read -r original < "$entry/path" || exit 1
+            IFS= read -r state < "$entry/state" || exit 1
+            if [ "$state" = absent ]; then
+                rm -rf -- "$original" || exit 1
+            else
+                parent=$(dirname "$original") || exit 1
+                mkdir -p -- "$parent" || exit 1
+                temporary=$(mktemp -d "$parent/.ccdc-restore.XXXXXXXX") || exit 1
+                if ! cp -a -- "$entry/data" "$temporary/data"; then
+                    rm -rf -- "$temporary"
+                    exit 1
+                fi
+                if ! rm -rf -- "$original" || ! mv -- "$temporary/data" "$original"; then
+                    rm -rf -- "$temporary"
+                    exit 1
+                fi
+                rmdir -- "$temporary" || exit 1
+            fi
+        done
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1629="${__status}"
+        if [ "$(( code_1629 == 2 ))" != 0 ]; then
+            error__1_v0 "Invalid or unreadable backup archive; nothing restored: ${archive_1628}"
+        else
+            error__1_v0 "Restore failed; some paths may already be restored. Backup retained: ${archive_1628}"
+        fi
+        ret_restore_backup19_v0=''
+        return 1
+    fi
+    echo "Restored: ${archive_1628}"
+}
+
+# split(text: Text, delimiter: Text)
+split__33_v0() {
+    local text_1497="${1}"
+    local delimiter_1498="${2}"
+    local result_1499=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1498}" read -rd '' -A result_1499 < <(printf %s "$text_1497")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_1498}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_1499+=("$REPLY"); done < <(echo "$text_1497")
+            __status=$?
+        else
+            IFS="${delimiter_1498}" read -rd '' -a result_1499 < <(printf %s "$text_1497")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1498}" read -rd '' -a result_1499 < <(printf %s "$text_1497")
+        __status=$?
+    fi
+    ret_split33_v0=("${result_1499[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__39_v0() {
+    local text_1516="${1}"
+    local result_1517=""
+    result_1517="${text_1516#${text_1516%%[![:space:]]*}}"
+    __status=$?
+    result_1517="${result_1517%${result_1517##*[![:space:]]}}"
+    __status=$?
+    ret_trim39_v0="${result_1517}"
+    return 0
+}
+
+# lowercase(text: Text)
+lowercase__40_v0() {
+    local text_1623="${1}"
+    left_comp=("${EXEC_SHELL_VERSION[@]}")
+    right_comp=(4 3)
+    local comp
+    comp="$(
+        # Compare if left array < right array
+        len_comp="$( (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo "${#left_comp[@]}"|| echo "${#right_comp[@]}")"
+        for (( i=0; i<len_comp; i++ )); do
+            left="${left_comp[i]?"Index out of bounds (at unknown)"}"
+            right="${right_comp[i]?"Index out of bounds (at unknown)"}"
+            if (( "${left}" < "${right}" )); then
+                echo 1
+                exit
+            elif (( "${left}" > "${right}" )); then
+                echo 0
+                exit
+            fi
+        done
+        (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo 1 || echo 0
+)"
+    if [ "$(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp ))" != 0 ]; then
+        text_1623="$(printf '%s' "${text_1623}" | tr '[:upper:]' '[:lower:]')"
+        __status=$?
+    else
+        typeset -l text_1623
+            text_1623="${text_1623}"
+        __status=$?
+    fi
+    ret_lowercase40_v0="${text_1623}"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__51_v0() {
+    local text_103="${1}"
+    local prefix_104="${2}"
+    [[ "${text_103}" == "${prefix_104}"* ]]
+    __status=$?
+    ret_starts_with51_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__52_v0() {
+    local text_1495="${1}"
+    local suffix_1496="${2}"
+    [[ "${text_1495}" == *"${suffix_1496}" ]]
+    __status=$?
+    ret_ends_with52_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__53_v0() {
+    local text_1522="${1}"
+    local index_1523="${2}"
+    local length_1524="${3}"
+    local result_1525=""
+    if [ "$(( length_1524 == 0 ))" != 0 ]; then
+        local __length_6="${text_1522}"
+        length_1524="$(( ${#__length_6} - index_1523 ))"
+    fi
+    if [ "$(( length_1524 <= 0 ))" != 0 ]; then
+        ret_slice53_v0="${result_1525}"
+        return 0
+    fi
+    result_1525="${text_1522: ${index_1523}: ${length_1524}}"
+    __status=$?
+    ret_slice53_v0="${result_1525}"
+    return 0
+}
+
+# dir_exists(path: Text)
+dir_exists__69_v0() {
+    local path_1530="${1}"
+    [ -d "${path_1530}" ]
+    __status=$?
+    ret_dir_exists69_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_exists(path: Text)
+file_exists__70_v0() {
+    local path_1509="${1}"
+    [ -f "${path_1509}" ]
+    __status=$?
+    ret_file_exists70_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_read(path: Text)
+file_read__71_v0() {
+    local path_1510="${1}"
+    local command_7
+    command_7="$(< "${path_1510}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_read71_v0=''
+        return "${__status}"
+    fi
+    ret_file_read71_v0="${command_7}"
+    return 0
+}
+
+# file_write(path: Text, content: Text)
+file_write__72_v0() {
+    local path_1552="${1}"
+    local content_1553="${2}"
+    local command_8
+    command_8="$(printf '%s
+' "${content_1553}" > "${path_1552}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_write72_v0=''
+        return "${__status}"
+    fi
+    ret_file_write72_v0="${command_8}"
+    return 0
+}
+
+# dir_create(path: Text)
+dir_create__75_v0() {
+    local path_1529="${1}"
+    dir_exists__69_v0 "${path_1529}"
+    local ret_dir_exists69_v0__87_12="${ret_dir_exists69_v0}"
+    if [ "$(( ! ret_dir_exists69_v0__87_12 ))" != 0 ]; then
+        mkdir -p "${path_1529}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_dir_create75_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# build_url(relative_path: Text)
+build_url__95_v0() {
+    local relative_path_1533="${1}"
+    local base_1534="${__GITHUB_URL_3}"
+    local __length_9="${base_1534}"
+    while [ "$(( ${#__length_9} > 0 ))" != 0 ]; do
+        ends_with__52_v0 "${base_1534}" "/"
+        local ret_ends_with52_v0__9_16="${ret_ends_with52_v0}"
+        if [ "$(( ! ret_ends_with52_v0__9_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_10="${base_1534}"
+        slice__53_v0 "${base_1534}" 0 "$(( ${#__length_10} - 1 ))"
+        base_1534="${ret_slice53_v0}"
+    done
+    ret_build_url95_v0="${base_1534}""/""${relative_path_1533}"
+    return 0
+}
+
+# module_path_safe(mod_name: Text)
+module_path_safe__96_v0() {
+    local mod_name_1494="${1}"
+    starts_with__51_v0 "${mod_name_1494}" "/"
+    local ret_starts_with51_v0__17_26="${ret_starts_with51_v0}"
+    ends_with__52_v0 "${mod_name_1494}" "/"
+    local ret_ends_with52_v0__17_56="${ret_ends_with52_v0}"
+    if [ "$(( $(( $([ "_${mod_name_1494}" != "_" ]; echo $?) || ret_starts_with51_v0__17_26 )) || ret_ends_with52_v0__17_56 ))" != 0 ]; then
+        ret_module_path_safe96_v0=0
+        return 0
+    fi
+    split__33_v0 "${mod_name_1494}" "/"
+    local ret_split33_v0__18_22=("${ret_split33_v0[@]}")
+    for component_1500 in "${ret_split33_v0__18_22[@]}"; do
+        if [ "$(( $([ "_${component_1500}" != "_." ]; echo $?) || $([ "_${component_1500}" != "_.." ]; echo $?) ))" != 0 ]; then
+            ret_module_path_safe96_v0=0
+            return 0
+        fi
+    done
+    ret_module_path_safe96_v0=1
+    return 0
+}
+
+# require_module_path(mod_name: Text)
+require_module_path__97_v0() {
+    local mod_name_1493="${1}"
+    module_path_safe__96_v0 "${mod_name_1493}"
+    local ret_module_path_safe96_v0__25_12="${ret_module_path_safe96_v0}"
+    if [ "$(( ! ret_module_path_safe96_v0__25_12 ))" != 0 ]; then
+        error__1_v0 "MODULE: Expected a relative module name without . or .. path components"
+        ret_require_module_path97_v0=''
+        return 1
+    fi
+}
+
+# manifest_path()
+manifest_path__98_v0() {
+    local base_1521="${__MOD_DIR_7}"
+    local __length_13="${base_1521}"
+    while [ "$(( ${#__length_13} > 1 ))" != 0 ]; do
+        ends_with__52_v0 "${base_1521}" "/"
+        local ret_ends_with52_v0__37_16="${ret_ends_with52_v0}"
+        if [ "$(( ! ret_ends_with52_v0__37_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_14="${base_1521}"
+        slice__53_v0 "${base_1521}" 0 "$(( ${#__length_14} - 1 ))"
+        base_1521="${ret_slice53_v0}"
+    done
+    local command_15
+    command_15="$(dirname "${base_1521}")"
+    __status=$?
+    ret_manifest_path98_v0="${command_15}""/SHA256SUMS"
+    return 0
+}
+
+# verify_module_hash(mod_name: Text, mod_code: Text)
+verify_module_hash__99_v0() {
+    local mod_name_1519="${1}"
+    local mod_code_1520="${2}"
+    manifest_path__98_v0 
+    local manifest_1526="${ret_manifest_path98_v0}"
+    file_exists__70_v0 "${manifest_1526}"
+    local ret_file_exists70_v0__46_12="${ret_file_exists70_v0}"
+    if [ "$(( ! ret_file_exists70_v0__46_12 ))" != 0 ]; then
+        ret_verify_module_hash99_v0=''
+        return 0
+    fi
+    local command_16
+    command_16="$(awk -v n="modules/${mod_name_1519}" '$2 == n { print $1; exit }' "${manifest_1526}")"
+    __status=$?
+    local expected_1527="${command_16}"
+    if [ "$([ "_${expected_1527}" != "_" ]; echo $?)" != 0 ]; then
+        error__1_v0 "VERIFY: ${mod_name_1519} is not listed in ${manifest_1526}; refusing an unpinned module"
+        ret_verify_module_hash99_v0=''
+        return 1
+    fi
+    local command_17
+    command_17="$(printf '%s
+' "${mod_code_1520}" | sha256sum | cut -d' ' -f1)"
+    __status=$?
+    local actual_1528="${command_17}"
+    if [ "$([ "_${actual_1528}" == "_${expected_1527}" ]; echo $?)" != 0 ]; then
+        error__1_v0 "VERIFY: ${mod_name_1519} SHA-256 mismatch (expected ${expected_1527}, got ${actual_1528}); the download or cache was changed"
+        ret_verify_module_hash99_v0=''
+        return 1
+    fi
+    log__0_v0 "VERIFY: ${mod_name_1519} matches ${manifest_1526}" 1
+}
+
+# validate_module(mod_name: Text, mod_code: Text)
+validate_module__100_v0() {
+    local mod_name_1514="${1}"
+    local mod_code_1515="${2}"
+    require_module_path__97_v0 "${mod_name_1514}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_module100_v0=''
+        return "${__status}"
+    fi
+    trim__39_v0 "${mod_code_1515}"
+    local ret_trim39_v0__63_8="${ret_trim39_v0}"
+    if [ "$([ "_${ret_trim39_v0__63_8}" != "_" ]; echo $?)" != 0 ]; then
+        error__1_v0 "VALIDATE_MODULE: ${mod_name_1514}: empty Bash script"
+        ret_validate_module100_v0=''
+        return 1
+    fi
+    printf '%s
+' "${mod_code_1515}" | bash -n
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1518="${__status}"
+        error__1_v0 "VALIDATE_MODULE: ${mod_name_1514}: invalid Bash syntax (exit ${code_1518})"
+        ret_validate_module100_v0=''
+        return "${code_1518}"
+    fi
+    log__0_v0 "VALIDATE_MODULE: ${mod_name_1514}: nonempty Bash syntax valid" 2
+}
+
+# is_downloaded(mod_name: Text)
+is_downloaded__101_v0() {
+    local mod_name_1504="${1}"
+    module_path_safe__96_v0 "${mod_name_1504}"
+    local ret_module_path_safe96_v0__77_12="${ret_module_path_safe96_v0}"
+    if [ "$(( ! ret_module_path_safe96_v0__77_12 ))" != 0 ]; then
+        ret_is_downloaded101_v0=0
+        return 0
+    fi
+    local mod_path_1505="${__MOD_DIR_7}""${mod_name_1504}"
+    log__0_v0 "IS_DOWNLOADED: Resolved mod_name = ${mod_path_1505}" 2
+    log__0_v0 "IS_DOWNLOADED: Checking if ${mod_path_1505} is downloaded" 1
+    file_exists__70_v0 "${__MOD_DIR_7}""${mod_name_1504}"
+    local ret_file_exists70_v0__81_8="${ret_file_exists70_v0}"
+    if [ "${ret_file_exists70_v0__81_8}" != 0 ]; then
+        log__0_v0 "IS_DOWNLOADED: ${mod_path_1505} is downloaded" 1
+        ret_is_downloaded101_v0=1
+        return 0
+    else
+        log__0_v0 "IS_DOWNLOADED: ${mod_path_1505} not downloaded" 1
+        ret_is_downloaded101_v0=0
+        return 0
+    fi
+}
+
+# download(mod_name: Text)
+download__102_v0() {
+    local mod_name_1532="${1}"
+    require_module_path__97_v0 "${mod_name_1532}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_download102_v0=''
+        return "${__status}"
+    fi
+    build_url__95_v0 "modules/""${mod_name_1532}"
+    local url_1535="${ret_build_url95_v0}"
+    local destination_1536="${__MOD_DIR_7}""${mod_name_1532}"
+    log__0_v0 "DOWNLOAD: Downloading ${mod_name_1532}" 0
+    log__0_v0 "DOWNLOAD: URL = ${url_1535}; destination = ${destination_1536}" 2
+    local mod_code_1537=""
+    local download_status_1538=0
+    local has_curl_1539=1
+    command -v curl > /dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        has_curl_1539=0
+    fi
+    if [ "${has_curl_1539}" != 0 ]; then
+        local command_18
+        command_18="$(curl --fail --location --silent --show-error "${url_1535}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1540="${__status}"
+            download_status_1538="${code_1540}"
+        fi
+        mod_code_1537="${command_18}"
+    else
+        local has_wget_1541=1
+        command -v wget > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            has_wget_1541=0
+        fi
+        if [ "$(( ! has_wget_1541 ))" != 0 ]; then
+            error__1_v0 "DOWNLOAD: ${mod_name_1532}: no curl or wget; URL = ${url_1535}; destination = ${destination_1536}; exit 1"
+            ret_download102_v0=''
+            return 1
+        fi
+        local command_19
+        command_19="$(wget --no-verbose --output-document=- "${url_1535}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1542="${__status}"
+            download_status_1538="${code_1542}"
+        fi
+        mod_code_1537="${command_19}"
+    fi
+    if [ "$(( download_status_1538 != 0 ))" != 0 ]; then
+        error__1_v0 "DOWNLOAD: ${mod_name_1532}: failed; URL = ${url_1535}; destination = ${destination_1536}; exit ${download_status_1538}"
+        ret_download102_v0=''
+        return "${download_status_1538}"
+    fi
+    validate_module__100_v0 "${mod_name_1532}" "${mod_code_1537}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1543="${__status}"
+        error__1_v0 "DOWNLOAD: ${mod_name_1532}: invalid response; URL = ${url_1535}; destination = ${destination_1536}; exit ${code_1543}"
+        ret_download102_v0=''
+        return "${code_1543}"
+    fi
+    verify_module_hash__99_v0 "${mod_name_1532}" "${mod_code_1537}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1544="${__status}"
+        error__1_v0 "DOWNLOAD: ${mod_name_1532}: hash check failed; URL = ${url_1535}; destination = ${destination_1536}; exit ${code_1544}"
+        ret_download102_v0=''
+        return "${code_1544}"
+    fi
+    log__0_v0 "DOWNLOAD: Downloaded and validated ${mod_name_1532}" 1
+    ret_download102_v0="${mod_code_1537}"
+    return 0
+}
+
+# write_dep(mod_name: Text, dep_code: Text)
+write_dep__103_v0() {
+    local mod_name_1546="${1}"
+    local dep_code_1547="${2}"
+    require_module_path__97_v0 "${mod_name_1546}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_write_dep103_v0=''
+        return "${__status}"
+    fi
+    local dep_path_1548="${__MOD_DIR_7}""${mod_name_1546}"
+    log__0_v0 "WRITE_DEP: Resolved dep_path = ${dep_path_1548}" 2
+    log__0_v0 "WRITE_DEP: Writing ${dep_path_1548}" 0
+    local command_20
+    command_20="$(mktemp "${dep_path_1548}.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1549="${__status}"
+        error__1_v0 "WRITE_DEP: Failed to create temporary file for ${dep_path_1548} (exit ${code_1549})"
+        ret_write_dep103_v0=''
+        return "${code_1549}"
+    fi
+    local temp_path_1550="${command_20}"
+    local write_status_1551=0
+    file_write__72_v0 "${temp_path_1550}" "${dep_code_1547}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1554="${__status}"
+        write_status_1551="${code_1554}"
+    fi
+    if [ "$(( write_status_1551 == 0 ))" != 0 ]; then
+        test ! -d "${dep_path_1548}" && chmod 644 "${temp_path_1550}" && mv -f -- "${temp_path_1550}" "${dep_path_1548}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1555="${__status}"
+            write_status_1551="${code_1555}"
+        fi
+    fi
+    if [ "$(( write_status_1551 != 0 ))" != 0 ]; then
+        rm -f -- "${temp_path_1550}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_write_dep103_v0=''
+            return "${__status}"
+        fi
+        error__1_v0 "WRITE_DEP: Failed to save ${dep_path_1548} (exit ${write_status_1551}); existing cache unchanged"
+        ret_write_dep103_v0=''
+        return "${write_status_1551}"
+    fi
+    log__0_v0 "WRITE_DEP: Saved ${dep_path_1548}" 1
+}
+
+# make_ccdc_dir()
+make_ccdc_dir__104_v0() {
+    log__0_v0 "MAKE_CCDC_DIR: Creating ${__MOD_DIR_7}" 0
+    dir_create__75_v0 "${__MOD_DIR_7}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1531="${__status}"
+        error__1_v0 "MAKE_CCDC_DIR: Failed to create ${__MOD_DIR_7} (exit ${code_1531})"
+        ret_make_ccdc_dir104_v0=''
+        return "${code_1531}"
+    fi
+    log__0_v0 "MAKE_CCDC_DIR: Directory ready" 1
+}
+
+# ensure_module(mod_name: Text)
+ensure_module__105_v0() {
+    local mod_name_1502="${1}"
+    local mod_path_1503="${__MOD_DIR_7}""${mod_name_1502}"
+    is_downloaded__101_v0 "${mod_name_1502}"
+    local ret_is_downloaded101_v0__173_8="${ret_is_downloaded101_v0}"
+    if [ "${ret_is_downloaded101_v0__173_8}" != 0 ]; then
+        file_read__71_v0 "${__MOD_DIR_7}""${mod_name_1502}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1511="${__status}"
+            error__1_v0 "CACHE: Cannot read ${mod_path_1503} (exit ${code_1511})"
+            ret_ensure_module105_v0=''
+            return "${code_1511}"
+        fi
+        local cached_code_1512="${ret_file_read71_v0}"
+        local valid_1513=1
+        validate_module__100_v0 "${mod_name_1502}" "${cached_code_1512}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            valid_1513=0
+        fi
+        if [ "${valid_1513}" != 0 ]; then
+            verify_module_hash__99_v0 "${mod_name_1502}" "${cached_code_1512}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                valid_1513=0
+            fi
+        fi
+        if [ "${valid_1513}" != 0 ]; then
+            log__0_v0 "CACHE: Keeping validated ${mod_name_1502}" 1
+            ret_ensure_module105_v0=''
+            return 0
+        fi
+        log__0_v0 "CACHE: Replacing invalid ${mod_path_1503}" 0
+    fi
+    make_ccdc_dir__104_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module105_v0=''
+        return "${__status}"
+    fi
+    download__102_v0 "${mod_name_1502}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module105_v0=''
+        return "${__status}"
+    fi
+    local mod_code_1545="${ret_download102_v0}"
+    write_dep__103_v0 "${mod_name_1502}" "${mod_code_1545}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module105_v0=''
+        return "${__status}"
+    fi
+}
+
+# import_module(module_name: Text)
+import_module__106_v0() {
+    local module_name_1492="${1}"
+    require_module_path__97_v0 "${module_name_1492}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module106_v0=''
+        return "${__status}"
+    fi
+    ensure_module__105_v0 "${module_name_1492}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module106_v0=''
+        return "${__status}"
+    fi
+}
+
+# require_modules(module_names: [Text])
+require_modules__107_v0() {
+    local module_names_1487=("${!1}")
+    local prepared_1488=()
+    for module_name_1489 in "${module_names_1487[@]}"; do
+        local ready_1490=0
+        for name_1491 in "${prepared_1488[@]}"; do
+            if [ "$([ "_${name_1491}" != "_${module_name_1489}" ]; echo $?)" != 0 ]; then
+                ready_1490=1
+            fi
+        done
+        if [ "$(( ! ready_1490 ))" != 0 ]; then
+            import_module__106_v0 "${module_name_1489}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_require_modules107_v0=''
+                return "${__status}"
+            fi
+            prepared_1488+=("${module_name_1489}")
+        fi
+    done
+}
+
+# require_root()
+require_root__111_v0() {
+    local command_27
+    command_27="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_require_root111_v0=''
+        return "${__status}"
+    fi
+    local uid_1485="${command_27}"
+    if [ "$([ "_${uid_1485}" == "_0" ]; echo $?)" != 0 ]; then
+        echo "Run this action as root or with sudo."
+        ret_require_root111_v0=''
+        return 1
+    fi
+}
+
+# check_binaries(binaries: [Text])
+check_binaries__113_v0() {
+    local binaries_1557=("${!1}")
+    local missing_1558=()
+    for binary_1559 in "${binaries_1557[@]}"; do
+        command -v -- "${binary_1559}" > /dev/null 2>&1
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            local seen_1560=0
+            for existing_1561 in "${missing_1558[@]}"; do
+                if [ "$([ "_${existing_1561}" != "_${binary_1559}" ]; echo $?)" != 0 ]; then
+                    seen_1560=1
+                fi
+            done
+            if [ "$(( ! seen_1560 ))" != 0 ]; then
+                missing_1558+=("${binary_1559}")
+            fi
+        fi
+    done
+    ret_check_binaries113_v0=("${missing_1558[@]}")
+    return 0
+}
+
+# confirm_change(message: Text)
+confirm_change__114_v0() {
+    local message_1622="${1}"
+    while :
+    do
+        printf '%s\n' "${message_1622}"" [y/N]"
+        local command_34
+        command_34="$(IFS= read -r response && printf '%s' "$response")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_confirm_change114_v0=''
+            return "${__status}"
+        fi
+        trim__39_v0 "${command_34}"
+        local ret_trim39_v0__42_34="${ret_trim39_v0}"
+        lowercase__40_v0 "${ret_trim39_v0__42_34}"
+        local answer_1624="${ret_lowercase40_v0}"
+        if [ "$(( $([ "_${answer_1624}" != "_y" ]; echo $?) || $([ "_${answer_1624}" != "_yes" ]; echo $?) ))" != 0 ]; then
+            ret_confirm_change114_v0=1
+            return 0
+        fi
+        if [ "$(( $(( $([ "_${answer_1624}" != "_" ]; echo $?) || $([ "_${answer_1624}" != "_n" ]; echo $?) )) || $([ "_${answer_1624}" != "_no" ]; echo $?) ))" != 0 ]; then
+            ret_confirm_change114_v0=0
+            return 0
+        fi
+        echo "Please answer yes or no."
+    done
+}
+
+__LOG_ROOT_16="/var/ccdc"
+printing_module_17=""
+printing_verbose_18=0
+printing_log_to_file_19=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__124_v0() {
+    local module_name_25="${1}"
+    local verbose_26="${2}"
+    local log_to_file_27="${3}"
+    local module_pattern_28="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_25}" =~ ${module_pattern_28} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_25}"
+        ret_configure_printing124_v0=''
+        return 1
+    fi
+    printing_module_17="${module_name_25}"
+    printing_verbose_18="${verbose_26}"
+    printing_log_to_file_19="${log_to_file_27}"
+}
+
+# print(message: Text, kind: Text)
+print__125_v0() {
+    local message_90="${1}"
+    local kind_91="${2}"
+    if [ "$([ "_${printing_module_17}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print125_v0=''
+        return 1
+    fi
+    local color_92="36"
+    if [ "$(( $([ "_${kind_91}" != "_INFO" ]; echo $?) || $([ "_${kind_91}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_91}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_92="32"
+    elif [ "$([ "_${kind_91}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_92="33"
+    elif [ "$([ "_${kind_91}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_92="31"
+    elif [ "$(( $([ "_${kind_91}" != "_HEADER" ]; echo $?) || $([ "_${kind_91}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_92="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_91}"
+        ret_print125_v0=''
+        return 1
+    fi
+    local path_93="${__LOG_ROOT_16}""/""${printing_module_17}"".log"
+    local show_94
+    show_94="$(( $([ "_${kind_91}" == "_VERBOSE" ]; echo $?) || printing_verbose_18 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_90}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_94}" = 1 ]; then
+                if [ "${kind_91}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_92}" "${kind_91}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_91}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_19}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_16}" &&
+        (test ! -e "${__LOG_ROOT_16}" || test -d "${__LOG_ROOT_16}") &&
+        mkdir -p -- "${__LOG_ROOT_16}" && chmod 700 "${__LOG_ROOT_16}" &&
+        test ! -L "${path_93}" && (test ! -e "${path_93}" || test -f "${path_93}") &&
+        touch "${path_93}" && chmod 600 "${path_93}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_91}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_93}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_91}" "$ccdc_print_line" >> "${path_93}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_95="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_93}"
+        ret_print125_v0=''
+        return "${code_95}"
+    fi
+}
+
+# print_success(message: Text)
+print_success__127_v0() {
+    local message_1600="${1}"
+    print__125_v0 "${message_1600}" "SUCCESS"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_success127_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_warning(message: Text)
+print_warning__128_v0() {
+    local message_97="${1}"
+    print__125_v0 "${message_97}" "WARNING"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_warning128_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__129_v0() {
+    local message_99="${1}"
+    print__125_v0 "${message_99}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error129_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_verbose(message: Text)
+print_verbose__130_v0() {
+    local message_1486="${1}"
+    print__125_v0 "${message_1486}" "VERBOSE"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_verbose130_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__131_v0() {
+    local message_89="${1}"
+    print__125_v0 "${message_89}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner131_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_header(message: Text)
+print_header__132_v0() {
+    local message_96="${1}"
+    print__125_v0 "${message_96}" "HEADER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_header132_v0=''
+        return "${__status}"
+    fi
+}
+
+__MODULE_NAME_0="template_module"
+__MODULE_REQUIRE_1=()
+# print_help()
+print_help__141_v0() {
+    print_banner__131_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help141_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc ${__MODULE_NAME_0} [options]"
+    echo "       bash ./${__MODULE_NAME_0} [options]"
+    print_header__132_v0 "Actions"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help141_v0=''
+        return "${__status}"
+    fi
+    echo "  --audit           Inspect module-specific state"
+    echo "  --harden          Prepare prerequisites, save the first backup, and harden"
+    echo "  --backup NAME     Save module state under a new name"
+    echo "  --restore [NAME]  Restore a named backup, or confirm the latest"
+    print_header__132_v0 "Options"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help141_v0=''
+        return "${__status}"
+    fi
+    echo "  -v, --verbose     Show verbose module log messages"
+    echo "  -h, --help        Show help"
+    print_warning__128_v0 "This template has no configured audit, hardening, or backup targets yet."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help141_v0=''
+        return "${__status}"
+    fi
+}
+
+# install_required_packages(missing: [Text])
+install_required_packages__142_v0() {
+    local missing_1562=("${!1}")
+    local __length_36=("${missing_1562[@]}")
+    if [ "$(( ${#__length_36[@]} > 0 ))" != 0 ]; then
+        print_error__129_v0 "Implement package installation for these missing commands: ${missing_1562[@]}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_install_required_packages142_v0=''
+            return "${__status}"
+        fi
+        ret_install_required_packages142_v0=''
+        return 1
+    fi
+}
+
+# setup()
+setup__143_v0() {
+    require_root__111_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_setup143_v0=''
+        return "${__status}"
+    fi
+    print_verbose__130_v0 "Preparing direct module requirements."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_setup143_v0=''
+        return "${__status}"
+    fi
+    require_modules__107_v0 __MODULE_REQUIRE_1[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_setup143_v0=''
+        return "${__status}"
+    fi
+    local required_1556=()
+    check_binaries__113_v0 required_1556[@]
+    local ret_check_binaries113_v0__43_31=("${ret_check_binaries113_v0[@]}")
+    install_required_packages__142_v0 ret_check_binaries113_v0__43_31[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_setup143_v0=''
+        return "${__status}"
+    fi
+    check_binaries__113_v0 required_1556[@]
+    local remaining_1563=("${ret_check_binaries113_v0[@]}")
+    local __length_38=("${remaining_1563[@]}")
+    if [ "$(( ${#__length_38[@]} > 0 ))" != 0 ]; then
+        print_error__129_v0 "Required commands are still missing: ${remaining_1563[@]}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_setup143_v0=''
+            return "${__status}"
+        fi
+        ret_setup143_v0=''
+        return 1
+    fi
+    has_backups__8_v0 "${__MODULE_NAME_0}"
+    local ret_has_backups8_v0__49_12="${ret_has_backups8_v0}"
+    if [ "$(( ! ret_has_backups8_v0__49_12 ))" != 0 ]; then
+        backup__147_v0 "initial"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_setup143_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# audit()
+audit__144_v0() {
+    print_error__129_v0 "Implement this module's audit checks."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_audit144_v0=''
+        return "${__status}"
+    fi
+    ret_audit144_v0=''
+    return 1
+}
+
+# harden()
+harden__145_v0() {
+    print_error__129_v0 "Implement this module's hardening actions."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_harden145_v0=''
+        return "${__status}"
+    fi
+    ret_harden145_v0=''
+    return 1
+}
+
+# backup_targets(name: Text)
+backup_targets__146_v0() {
+    local name_1583="${1}"
+    print_error__129_v0 "Configure backup targets before creating backup '${name_1583}'."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup_targets146_v0=''
+        return "${__status}"
+    fi
+    ret_backup_targets146_v0=''
+    return 1
+}
+
+# backup(name: Text)
+backup__147_v0() {
+    local name_1578="${1}"
+    begin_backup__9_v0 "${__MODULE_NAME_0}" "${name_1578}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup147_v0=''
+        return "${__status}"
+    fi
+    backup_targets__146_v0 "${name_1578}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1584="${__status}"
+        abort_backup__10_v0 "${__MODULE_NAME_0}" "${name_1578}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_backup147_v0=''
+            return "${__status}"
+        fi
+        ret_backup147_v0=''
+        return "${code_1584}"
+    fi
+    finish_backup__17_v0 "${__MODULE_NAME_0}" "${name_1578}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1599="${__status}"
+        abort_backup__10_v0 "${__MODULE_NAME_0}" "${name_1578}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_backup147_v0=''
+            return "${__status}"
+        fi
+        ret_backup147_v0=''
+        return "${code_1599}"
+    fi
+    print_success__127_v0 "Saved backup '${name_1578}'."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_backup147_v0=''
+        return "${__status}"
+    fi
+}
+
+# restore(name: Text)
+restore__148_v0() {
+    local name_1620="${1}"
+    require_root__111_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore148_v0=''
+        return "${__status}"
+    fi
+    resolve_backup__18_v0 "${__MODULE_NAME_0}" "${name_1620}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore148_v0=''
+        return "${__status}"
+    fi
+    local selected_1621="${ret_resolve_backup18_v0}"
+    confirm_change__114_v0 "Restore ${__MODULE_NAME_0} backup '${selected_1621}'?"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore148_v0=''
+        return "${__status}"
+    fi
+    local ret_confirm_change114_v0__89_12="${ret_confirm_change114_v0}"
+    if [ "$(( ! ret_confirm_change114_v0__89_12 ))" != 0 ]; then
+        ret_restore148_v0=''
+        return 0
+    fi
+    restore_backup__19_v0 "${__MODULE_NAME_0}" "${selected_1621}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore148_v0=''
+        return "${__status}"
+    fi
+    print_success__127_v0 "Restored backup '${selected_1621}'."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_restore148_v0=''
+        return "${__status}"
+    fi
+}
+
+typeset -r args_20=("$0" "$@")
+configure_printing__124_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+action_29=""
+name_30=""
+verbose_31=0
+index_32=1
+__length_40=("${args_20[@]}")
+while [ "$(( index_32 < ${#__length_40[@]} ))" != 0 ]; do
+    arg_33="${args_20[${index_32}]?"Index out of bounds (at src/modules/template_module.ab:102:26)"}"
+    if [ "$(( $([ "_${arg_33}" != "_-h" ]; echo $?) || $([ "_${arg_33}" != "_--help" ]; echo $?) ))" != 0 ]; then
+        print_help__141_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    fi
+    if [ "$(( $([ "_${arg_33}" != "_-v" ]; echo $?) || $([ "_${arg_33}" != "_--verbose" ]; echo $?) ))" != 0 ]; then
+        verbose_31=1
+    else
+        if [ "$([ "_${action_29}" == "_" ]; echo $?)" != 0 ]; then
+            print_error__129_v0 "Choose one action."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+        if [ "$(( $(( $(( $([ "_${arg_33}" == "_--audit" ]; echo $?) && $([ "_${arg_33}" == "_--harden" ]; echo $?) )) && $([ "_${arg_33}" == "_--backup" ]; echo $?) )) && $([ "_${arg_33}" == "_--restore" ]; echo $?) ))" != 0 ]; then
+            print_error__129_v0 "Unknown option: ${arg_33}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+        action_29="${arg_33}"
+        if [ "$(( $([ "_${arg_33}" != "_--backup" ]; echo $?) || $([ "_${arg_33}" != "_--restore" ]; echo $?) ))" != 0 ]; then
+            __length_41=("${args_20[@]}")
+            if [ "$(( $(( index_32 + 1 )) < ${#__length_41[@]} ))" != 0 ]; then
+                candidate_100="${args_20[$(( index_32 + 1 ))]?"Index out of bounds (at src/modules/template_module.ab:115:44)"}"
+                starts_with__51_v0 "${candidate_100}" "-"
+                ret_starts_with51_v0__116_48="${ret_starts_with51_v0}"
+                if [ "$(( $([ "_${candidate_100}" == "_" ]; echo $?) && $(( ! ret_starts_with51_v0__116_48 )) ))" != 0 ]; then
+                    name_30="${candidate_100}"
+                    index_32="$(( index_32 + 1 ))"
+                fi
+            fi
+            if [ "$(( $([ "_${arg_33}" != "_--backup" ]; echo $?) && $([ "_${name_30}" != "_" ]; echo $?) ))" != 0 ]; then
+                print_error__129_v0 "--backup requires a name."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    exit "${__status}"
+                fi
+                exit 1
+            fi
+        fi
+    fi
+    index_32="$(( index_32 + 1 ))"
+done
+if [ "$([ "_${action_29}" != "_" ]; echo $?)" != 0 ]; then
+    print_help__141_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 0
+fi
+configure_printing__124_v0 "${__MODULE_NAME_0}" "${verbose_31}" 1
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "$([ "_${action_29}" != "_--audit" ]; echo $?)" != 0 ]; then
+    audit__144_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+elif [ "$([ "_${action_29}" != "_--harden" ]; echo $?)" != 0 ]; then
+    setup__143_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    harden__145_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+elif [ "$([ "_${action_29}" != "_--backup" ]; echo $?)" != 0 ]; then
+    require_root__111_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    backup__147_v0 "${name_30}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+elif [ "$([ "_${action_29}" != "_--restore" ]; echo $?)" != 0 ]; then
+    restore__148_v0 "${name_30}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi

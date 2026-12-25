@@ -1,0 +1,1524 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_1678="${1}"
+    local delimiter_1679="${2}"
+    local result_1680=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1679}" read -rd '' -A result_1680 < <(printf %s "$text_1678")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_1679}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_1680+=("$REPLY"); done < <(echo "$text_1678")
+            __status=$?
+        else
+            IFS="${delimiter_1679}" read -rd '' -a result_1680 < <(printf %s "$text_1678")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1679}" read -rd '' -a result_1680 < <(printf %s "$text_1678")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_1680[@]}")
+    return 0
+}
+
+# split_lines(text: Text)
+split_lines__5_v0() {
+    local text_1687="${1}"
+    split__4_v0 "${text_1687}" "
+"
+    ret_split_lines5_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# split_words(text: Text)
+split_words__6_v0() {
+    local text_1677="${1}"
+    split__4_v0 "${text_1677}" " "
+    ret_split_words6_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_1634="${1}"
+    local result_1635=""
+    result_1635="${text_1634#${text_1634%%[![:space:]]*}}"
+    __status=$?
+    result_1635="${result_1635%${result_1635##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_1635}"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_74="${1}"
+    local prefix_75="${2}"
+    [[ "${text_74}" == "${prefix_75}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+__LOG_ROOT_5="/var/ccdc"
+printing_module_6=""
+printing_verbose_7=0
+printing_log_to_file_8=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__39_v0() {
+    local module_name_24="${1}"
+    local verbose_25="${2}"
+    local log_to_file_26="${3}"
+    local module_pattern_27="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_24}" =~ ${module_pattern_27} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_24}"
+        ret_configure_printing39_v0=''
+        return 1
+    fi
+    printing_module_6="${module_name_24}"
+    printing_verbose_7="${verbose_25}"
+    printing_log_to_file_8="${log_to_file_26}"
+}
+
+# print(message: Text, kind: Text)
+print__40_v0() {
+    local message_56="${1}"
+    local kind_57="${2}"
+    if [ "$([ "_${printing_module_6}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print40_v0=''
+        return 1
+    fi
+    local color_58="36"
+    if [ "$(( $([ "_${kind_57}" != "_INFO" ]; echo $?) || $([ "_${kind_57}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_57}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_58="32"
+    elif [ "$([ "_${kind_57}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_58="33"
+    elif [ "$([ "_${kind_57}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_58="31"
+    elif [ "$(( $([ "_${kind_57}" != "_HEADER" ]; echo $?) || $([ "_${kind_57}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_58="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_57}"
+        ret_print40_v0=''
+        return 1
+    fi
+    local path_59="${__LOG_ROOT_5}""/""${printing_module_6}"".log"
+    local show_60
+    show_60="$(( $([ "_${kind_57}" == "_VERBOSE" ]; echo $?) || printing_verbose_7 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_56}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_60}" = 1 ]; then
+                if [ "${kind_57}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_58}" "${kind_57}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_57}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_8}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_5}" &&
+        (test ! -e "${__LOG_ROOT_5}" || test -d "${__LOG_ROOT_5}") &&
+        mkdir -p -- "${__LOG_ROOT_5}" && chmod 700 "${__LOG_ROOT_5}" &&
+        test ! -L "${path_59}" && (test ! -e "${path_59}" || test -f "${path_59}") &&
+        touch "${path_59}" && chmod 600 "${path_59}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_57}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_59}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_57}" "$ccdc_print_line" >> "${path_59}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_61="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_59}"
+        ret_print40_v0=''
+        return "${code_61}"
+    fi
+}
+
+# print_info(message: Text)
+print_info__41_v0() {
+    local message_1656="${1}"
+    print__40_v0 "${message_1656}" "INFO"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_info41_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_warning(message: Text)
+print_warning__43_v0() {
+    local message_1649="${1}"
+    print__40_v0 "${message_1649}" "WARNING"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_warning43_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__44_v0() {
+    local message_63="${1}"
+    print__40_v0 "${message_63}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error44_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_verbose(message: Text)
+print_verbose__45_v0() {
+    local message_84="${1}"
+    print__40_v0 "${message_84}" "VERBOSE"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_verbose45_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__46_v0() {
+    local message_55="${1}"
+    print__40_v0 "${message_55}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner46_v0=''
+        return "${__status}"
+    fi
+}
+
+# check_binaries(binaries: [Text])
+check_binaries__106_v0() {
+    local binaries_1594=("${!1}")
+    local missing_1595=()
+    for binary_1596 in "${binaries_1594[@]}"; do
+        command -v -- "${binary_1596}" > /dev/null 2>&1
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            local seen_1597=0
+            for existing_1598 in "${missing_1595[@]}"; do
+                if [ "$([ "_${existing_1598}" != "_${binary_1596}" ]; echo $?)" != 0 ]; then
+                    seen_1597=1
+                fi
+            done
+            if [ "$(( ! seen_1597 ))" != 0 ]; then
+                missing_1595+=("${binary_1596}")
+            fi
+        fi
+    done
+    ret_check_binaries106_v0=("${missing_1595[@]}")
+    return 0
+}
+
+# transfer_start_printing(module_name: Text, verbose: Bool)
+transfer_start_printing__116_v0() {
+    local module_name_81="${1}"
+    local verbose_82="${2}"
+    local command_7
+    command_7="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_start_printing116_v0=''
+        return "${__status}"
+    fi
+    local uid_83="${command_7}"
+    configure_printing__39_v0 "${module_name_81}" "${verbose_82}" "$([ "_${uid_83}" != "_0" ]; echo $?)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_start_printing116_v0=''
+        return "${__status}"
+    fi
+    if [ "$([ "_${uid_83}" == "_0" ]; echo $?)" != 0 ]; then
+        print_verbose__45_v0 "File logging is disabled for unprivileged transfers."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_start_printing116_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# transfer_require_tools(tools: [Text])
+transfer_require_tools__117_v0() {
+    local tools_1593=("${!1}")
+    check_binaries__106_v0 tools_1593[@]
+    local missing_1599=("${ret_check_binaries106_v0[@]}")
+    local __length_8=("${missing_1599[@]}")
+    if [ "$(( ${#__length_8[@]} > 0 ))" != 0 ]; then
+        print_error__44_v0 "Missing commands: ${missing_1599[@]}. Install them with apt-get, dnf/yum, apk, or the package manager for this machine."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_require_tools117_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_require_tools117_v0=''
+        return 1
+    fi
+}
+
+# transfer_valid_url(url: Text)
+transfer_valid_url__118_v0() {
+    local url_1668="${1}"
+    local pattern_1669="^https?://[^/@[:space:][:cntrl:]]+(/[^[:space:][:cntrl:]]*)?\$"
+    ( export LC_ALL=C; [[ "${url_1668}" =~ ${pattern_1669} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_url118_v0=0
+        return 0
+    fi
+    ret_transfer_valid_url118_v0=1
+    return 0
+}
+
+# transfer_safe_name(name: Text)
+transfer_safe_name__119_v0() {
+    local name_1629="${1}"
+    local pattern_1630="^[A-Za-z0-9][A-Za-z0-9._-]*\$"
+    ( export LC_ALL=C; [[ "${name_1629}" =~ ${pattern_1630} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_safe_name119_v0=0
+        return 0
+    fi
+    local __length_9="${name_1629}"
+    ret_transfer_safe_name119_v0="$(( ${#__length_9} <= 255 ))"
+    return 0
+}
+
+# transfer_valid_size(value: Text)
+transfer_valid_size__120_v0() {
+    local value_1637="${1}"
+    local pattern_1638="^(0|[1-9][0-9]*)\$"
+    ( export LC_ALL=C; [[ "${value_1637}" =~ ${pattern_1638} ]] && test "${value_1637}" -le 9223372036854775807 ) 2>/dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_size120_v0=0
+        return 0
+    fi
+    ret_transfer_valid_size120_v0=1
+    return 0
+}
+
+# transfer_size(path: Text)
+transfer_size__121_v0() {
+    local path_1633="${1}"
+    local command_10
+    command_10="$(wc -c < "${path_1633}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_size121_v0=''
+        return "${__status}"
+    fi
+    trim__10_v0 "${command_10}"
+    local bytes_1636="${ret_trim10_v0}"
+    transfer_valid_size__120_v0 "${bytes_1636}"
+    local ret_transfer_valid_size120_v0__41_12="${ret_transfer_valid_size120_v0}"
+    if [ "$(( ! ret_transfer_valid_size120_v0__41_12 ))" != 0 ]; then
+        print_error__44_v0 "Cannot determine file size: ${path_1633}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_size121_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_size121_v0=''
+        return 1
+    fi
+    ret_transfer_size121_v0="${bytes_1636}"
+    return 0
+}
+
+# transfer_valid_hash(value: Text)
+transfer_valid_hash__122_v0() {
+    local value_1682="${1}"
+    local pattern_1683="^[0-9a-f]+\$"
+    local __length_11="${value_1682}"
+    if [ "$(( ${#__length_11} != 64 ))" != 0 ]; then
+        ret_transfer_valid_hash122_v0=0
+        return 0
+    fi
+    ( export LC_ALL=C; [[ "${value_1682}" =~ ${pattern_1683} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_hash122_v0=0
+        return 0
+    fi
+    ret_transfer_valid_hash122_v0=1
+    return 0
+}
+
+# transfer_sha256(path: Text)
+transfer_sha256__123_v0() {
+    local path_1675="${1}"
+    local result_1676=""
+    command -v sha256sum >/dev/null 2>&1
+    __status=$?
+    if [ "${__status}" = 0 ]; then
+        local command_12
+        command_12="$(sha256sum -- "${path_1675}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256123_v0=''
+            return "${__status}"
+        fi
+        result_1676="${command_12}"
+    fi
+    if [ "$([ "_${result_1676}" != "_" ]; echo $?)" != 0 ]; then
+        command -v shasum >/dev/null 2>&1
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__44_v0 "SHA-256 verification requires sha256sum or shasum."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_transfer_sha256123_v0=''
+                return "${__status}"
+            fi
+            ret_transfer_sha256123_v0=''
+            return 1
+        fi
+        local command_13
+        command_13="$(shasum -a 256 -- "${path_1675}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256123_v0=''
+            return "${__status}"
+        fi
+        result_1676="${command_13}"
+    fi
+    split_words__6_v0 "${result_1676}"
+    local fields_1681=("${ret_split_words6_v0[@]}")
+    local __length_14=("${fields_1681[@]}")
+    transfer_valid_hash__122_v0 "${fields_1681[0]?"Index out of bounds (at src/modules/../utils/transfer.ab:65:59)"}"
+    local ret_transfer_valid_hash122_v0__65_32="${ret_transfer_valid_hash122_v0}"
+    if [ "$(( $(( ${#__length_14[@]} == 0 )) || $(( ! ret_transfer_valid_hash122_v0__65_32 )) ))" != 0 ]; then
+        print_error__44_v0 "Cannot calculate SHA-256 for ${path_1675}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256123_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_sha256123_v0=''
+        return 1
+    fi
+    ret_transfer_sha256123_v0="${fields_1681[0]?"Index out of bounds (at src/modules/../utils/transfer.ab:69:19)"}"
+    return 0
+}
+
+__MODULE_NAME_0="share"
+# share_service_valid(service: Text)
+share_service_valid__130_v0() {
+    local service_66="${1}"
+    local array_18=("auto" "termbin" "tmpfiles" "tempfile" "transfr" "catbox")
+    for known_67 in "${array_18[@]}"; do
+        if [ "$([ "_${service_66}" != "_${known_67}" ]; echo $?)" != 0 ]; then
+            ret_share_service_valid130_v0=1
+            return 0
+        fi
+    done
+    ret_share_service_valid130_v0=0
+    return 0
+}
+
+# share_part_size_valid(value: Text)
+share_part_size_valid__131_v0() {
+    local value_70="${1}"
+    local pattern_71="^[1-9][0-9]*\$"
+    ( export LC_ALL=C; ccdc_share_size="${value_70}"; [[ "$ccdc_share_size" =~ ${pattern_71} ]] && [ "${#ccdc_share_size}" -le 19 ] && [ "$ccdc_share_size" -le 9223372036854775807 ] ) 2>/dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_part_size_valid131_v0=0
+        return 0
+    fi
+    ret_share_part_size_valid131_v0=1
+    return 0
+}
+
+# share_has_tool(name: Text)
+share_has_tool__132_v0() {
+    local name_1653="${1}"
+    command -v -- "${name_1653}" >/dev/null 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_has_tool132_v0=0
+        return 0
+    fi
+    ret_share_has_tool132_v0=1
+    return 0
+}
+
+# share_url_valid(service: Text, url: Text)
+share_url_valid__133_v0() {
+    local service_1666="${1}"
+    local url_1667="${2}"
+    transfer_valid_url__118_v0 "${url_1667}"
+    local ret_transfer_valid_url118_v0__28_12="${ret_transfer_valid_url118_v0}"
+    if [ "$(( ! ret_transfer_valid_url118_v0__28_12 ))" != 0 ]; then
+        ret_share_url_valid133_v0=0
+        return 0
+    fi
+    local host_1670="termbin.com"
+    if [ "$([ "_${service_1666}" != "_tmpfiles" ]; echo $?)" != 0 ]; then
+        host_1670="tmpfiles.org"
+    elif [ "$([ "_${service_1666}" != "_tempfile" ]; echo $?)" != 0 ]; then
+        host_1670="tempfile.org"
+    elif [ "$([ "_${service_1666}" != "_transfr" ]; echo $?)" != 0 ]; then
+        host_1670="transfr.one"
+    elif [ "$([ "_${service_1666}" != "_catbox" ]; echo $?)" != 0 ]; then
+        host_1670="files.catbox.moe"
+    fi
+    starts_with__22_v0 "${url_1667}" "https://""${host_1670}""/"
+    local ret_starts_with22_v0__36_12="${ret_starts_with22_v0}"
+    starts_with__22_v0 "${url_1667}" "http://""${host_1670}""/"
+    local ret_starts_with22_v0__36_57="${ret_starts_with22_v0}"
+    ret_share_url_valid133_v0="$(( ret_starts_with22_v0__36_12 || ret_starts_with22_v0__36_57 ))"
+    return 0
+}
+
+# share_provider_upload(path: Text, service: Text, scratch: Text)
+share_provider_upload__134_v0() {
+    local path_1644="${1}"
+    local service_1645="${2}"
+    local scratch_1646="${3}"
+    transfer_size__121_v0 "${path_1644}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_provider_upload134_v0=''
+        return "${__status}"
+    fi
+    local bytes_1647="${ret_transfer_size121_v0}"
+    local limit_1648="100000000"
+    if [ "$([ "_${service_1645}" != "_catbox" ]; echo $?)" != 0 ]; then
+        limit_1648="200000000"
+    fi
+    if [ "$([ "_${service_1645}" != "_termbin" ]; echo $?)" != 0 ]; then
+        limit_1648="32767"
+    fi
+    [ "${bytes_1647}" -le "${limit_1648}" ]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_warning__43_v0 "${service_1645} cannot accept this ${bytes_1647}-byte payload (limit ${limit_1648})."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        ret_share_provider_upload134_v0=''
+        return 1
+    fi
+    local response_1650="${scratch_1646}""/provider-response"
+    local url_1651=""
+    if [ "$([ "_${service_1645}" != "_termbin" ]; echo $?)" != 0 ]; then
+        local timeout_tool_1652="timeout"
+        share_has_tool__132_v0 "${timeout_tool_1652}"
+        local ret_share_has_tool132_v0__53_16="${ret_share_has_tool132_v0}"
+        if [ "$(( ! ret_share_has_tool132_v0__53_16 ))" != 0 ]; then
+            timeout_tool_1652="gtimeout"
+        fi
+        local array_21=("nc" "${timeout_tool_1652}" "tr")
+        for tool_1654 in "${array_21[@]}"; do
+            share_has_tool__132_v0 "${tool_1654}"
+            local ret_share_has_tool132_v0__55_20="${ret_share_has_tool132_v0}"
+            if [ "$(( ! ret_share_has_tool132_v0__55_20 ))" != 0 ]; then
+                print_warning__43_v0 "termbin needs ${tool_1654}; choose an HTTP provider or install the missing tool."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_provider_upload134_v0=''
+                    return "${__status}"
+                fi
+                ret_share_provider_upload134_v0=''
+                return 1
+            fi
+        done
+        local command_22
+        command_22="$(set -o pipefail; LC_ALL=C tr -d '\000' < "${path_1644}" | wc -c)"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        trim__10_v0 "${command_22}"
+        local text_bytes_1655="${ret_trim10_v0}"
+        if [ "$([ "_${text_bytes_1655}" == "_${bytes_1647}" ]; echo $?)" != 0 ]; then
+            print_warning__43_v0 "termbin accepts text only; this payload needs an HTTP provider."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        print_info__41_v0 "Uploading with termbin."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        set -o pipefail; "${timeout_tool_1652}" 15 nc -w 10 termbin.com 9999 < "${path_1644}" | tr -d '\000' > "${response_1650}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1657="${__status}"
+            print_warning__43_v0 "termbin upload failed (exit ${code_1657})."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        transfer_size__121_v0 "${response_1650}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        local response_size_1658="${ret_transfer_size121_v0}"
+        [ "${response_size_1658}" -le 1048576 ]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__44_v0 "termbin returned an oversized response."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        local command_23
+        command_23="$(cat -- "${response_1650}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        trim__10_v0 "${command_23}"
+        url_1651="${ret_trim10_v0}"
+    else
+        local array_24=("curl")
+        transfer_require_tools__117_v0 array_24[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        if [ "$(( $([ "_${service_1645}" != "_tmpfiles" ]; echo $?) || $([ "_${service_1645}" != "_tempfile" ]; echo $?) ))" != 0 ]; then
+            local array_25=("jq")
+            transfer_require_tools__117_v0 array_25[@]
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+        fi
+        local command_26
+        command_26="$(dirname -- "${path_1644}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        local parent_1659="${command_26}"
+        local command_27
+        command_27="$(basename -- "${path_1644}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        local name_1660="${command_27}"
+        transfer_safe_name__119_v0 "${name_1660}"
+        local ret_transfer_safe_name119_v0__76_16="${ret_transfer_safe_name119_v0}"
+        if [ "$(( ! ret_transfer_safe_name119_v0__76_16 ))" != 0 ]; then
+            print_error__44_v0 "Cannot upload an unsafe prepared filename."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        local options_1661=("--fail" "--silent" "--show-error" "--location" "--max-redirs" "3" "--connect-timeout" "10" "--max-time" "120" "--max-filesize" "1048576" "--proto" "=http,https" "--proto-redir" "=http,https" "--output" "${response_1650}" "--write-out" "%{http_code}")
+        local endpoint_1662=""
+        if [ "$([ "_${service_1645}" != "_tmpfiles" ]; echo $?)" != 0 ]; then
+            endpoint_1662="https://tmpfiles.org/api/v1/upload"
+            options_1661+=("--form" "file=@""${name_1660}")
+        elif [ "$([ "_${service_1645}" != "_tempfile" ]; echo $?)" != 0 ]; then
+            endpoint_1662="https://tempfile.org/api/upload/local"
+            options_1661+=("--form" "files=@""${name_1660}")
+        elif [ "$([ "_${service_1645}" != "_transfr" ]; echo $?)" != 0 ]; then
+            endpoint_1662="https://transfr.one/""${name_1660}"
+            options_1661+=("--upload-file" "${name_1660}")
+        elif [ "$([ "_${service_1645}" != "_catbox" ]; echo $?)" != 0 ]; then
+            endpoint_1662="https://catbox.moe/user/api.php"
+            options_1661+=("--form" "reqtype=fileupload" "--form" "fileToUpload=@""${name_1660}")
+        fi
+        options_1661+=("${endpoint_1662}")
+        print_info__41_v0 "Uploading with ${service_1645}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        local command_34
+        command_34="$(:; (cd -- "${parent_1659}" && curl "${options_1661[@]}"))"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1663="${__status}"
+            print_warning__43_v0 "${service_1645} upload failed (exit ${code_1663})."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        local http_status_1664="${command_34}"
+        if [ "$(( $([ "_${http_status_1664}" == "_200" ]; echo $?) && $([ "_${http_status_1664}" == "_201" ]; echo $?) ))" != 0 ]; then
+            print_warning__43_v0 "${service_1645} returned HTTP ${http_status_1664}."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        transfer_size__121_v0 "${response_1650}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        local response_size_1665="${ret_transfer_size121_v0}"
+        [ "${response_size_1665}" -le 1048576 ]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__44_v0 "${service_1645} returned an oversized response."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            ret_share_provider_upload134_v0=''
+            return 1
+        fi
+        if [ "$([ "_${service_1645}" != "_tmpfiles" ]; echo $?)" != 0 ]; then
+            local command_35
+            command_35="$(jq -er 'select(.status == "success") | .data.url | select(type == "string")' "${response_1650}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_warning__43_v0 "tmpfiles returned invalid JSON or an unsuccessful upload."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_provider_upload134_v0=''
+                    return "${__status}"
+                fi
+                ret_share_provider_upload134_v0=''
+                return 1
+            fi
+            url_1651="${command_35}"
+        elif [ "$([ "_${service_1645}" != "_tempfile" ]; echo $?)" != 0 ]; then
+            local command_36
+            command_36="$(jq -er 'select(.success == true) | (.files[0].url // .files[0].path) | select(type == "string")' "${response_1650}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_warning__43_v0 "tempfile returned invalid JSON or an unsuccessful upload."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_provider_upload134_v0=''
+                    return "${__status}"
+                fi
+                ret_share_provider_upload134_v0=''
+                return 1
+            fi
+            url_1651="${command_36}"
+            starts_with__22_v0 "${url_1651}" "/"
+            local ret_starts_with22_v0__106_20="${ret_starts_with22_v0}"
+            starts_with__22_v0 "${url_1651}" "//"
+            local ret_starts_with22_v0__106_50="${ret_starts_with22_v0}"
+            if [ "$(( ret_starts_with22_v0__106_20 && $(( ! ret_starts_with22_v0__106_50 )) ))" != 0 ]; then
+                url_1651="https://tempfile.org""${url_1651}"
+            fi
+        else
+            local command_37
+            command_37="$(cat -- "${response_1650}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_provider_upload134_v0=''
+                return "${__status}"
+            fi
+            trim__10_v0 "${command_37}"
+            url_1651="${ret_trim10_v0}"
+        fi
+    fi
+    share_url_valid__133_v0 "${service_1645}" "${url_1651}"
+    local ret_share_url_valid133_v0__111_12="${ret_share_url_valid133_v0}"
+    if [ "$(( ! ret_share_url_valid133_v0__111_12 ))" != 0 ]; then
+        print_warning__43_v0 "${service_1645} did not return a valid provider URL."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_provider_upload134_v0=''
+            return "${__status}"
+        fi
+        ret_share_provider_upload134_v0=''
+        return 1
+    fi
+    if [ "$([ "_${service_1645}" != "_transfr" ]; echo $?)" != 0 ]; then
+        [[ "${url_1651}" != *'?'* ]]
+        __status=$?
+        if [ "${__status}" = 0 ]; then
+            url_1651+="?raw=1"
+        fi
+    fi
+    ret_share_provider_upload134_v0="${url_1651}"
+    return 0
+}
+
+# share_upload(path: Text, service: Text, scratch: Text)
+share_upload__135_v0() {
+    local path_1641="${1}"
+    local service_1642="${2}"
+    local scratch_1643="${3}"
+    if [ "$([ "_${service_1642}" == "_auto" ]; echo $?)" != 0 ]; then
+        share_provider_upload__134_v0 "${path_1641}" "${service_1642}" "${scratch_1643}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_upload135_v0=''
+            return "${__status}"
+        fi
+        ret_share_upload135_v0="${ret_share_provider_upload134_v0}"
+        return 0
+    fi
+    local array_40=("termbin" "tmpfiles" "tempfile" "transfr" "catbox")
+    for provider_1671 in "${array_40[@]}"; do
+        share_provider_upload__134_v0 "${path_1641}" "${provider_1671}" "${scratch_1643}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_warning__43_v0 "${provider_1671} could not share this payload; trying the next provider."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_upload135_v0=''
+                return "${__status}"
+            fi
+        fi
+        url_1672="${ret_share_provider_upload134_v0}"
+        if [ "$([ "_${url_1672}" == "_" ]; echo $?)" != 0 ]; then
+            ret_share_upload135_v0="${url_1672}"
+            return 0
+        fi
+    done
+    print_error__44_v0 "All compatible sharing providers failed."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_upload135_v0=''
+        return "${__status}"
+    fi
+    ret_share_upload135_v0=''
+    return 1
+}
+
+# share_prepare(paths: [Text], scratch: Text)
+share_prepare__136_v0() {
+    local paths_1606=("${!1}")
+    local scratch_1607="${2}"
+    local stage_1608="${scratch_1607}""/items"
+    mkdir -- "${stage_1608}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepare136_v0=''
+        return "${__status}"
+    fi
+    local selected_1609=()
+    local names_1610=()
+    local stdin_used_1611=0
+    local __length_43=("${paths_1606[@]}")
+    local archive_1612="$(( ${#__length_43[@]} > 1 ))"
+    for path_1613 in "${paths_1606[@]}"; do
+        local source_1614=""
+        local name_1615=""
+        if [ "$([ "_${path_1613}" != "_-" ]; echo $?)" != 0 ]; then
+            if [ "${stdin_used_1611}" != 0 ]; then
+                print_error__44_v0 "Standard input may only be selected once."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            stdin_used_1611=1
+            name_1615="stdin"
+            source_1614="${scratch_1607}""/stdin"
+            cat > "${source_1614}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__44_v0 "Could not read standard input."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+        else
+            local control_pattern_1616="[[:cntrl:]]"
+            [[ ! "${path_1613}" =~ ${control_pattern_1616} ]]
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__44_v0 "Input paths cannot contain control characters."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            local command_46
+            command_46="$(ccdc_selection="${path_1613}"; while [[ "$ccdc_selection" == */ && "$ccdc_selection" != / ]]; do ccdc_selection=${ccdc_selection%/}; done; printf '%s' "$ccdc_selection")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            local checked_1617="${command_46}"
+            test ! -L "${checked_1617}" && (test -f "${checked_1617}" || test -d "${checked_1617}") && test -r "${checked_1617}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__44_v0 "Select a readable regular file or directory, without symlinks: ${path_1613}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            local command_47
+            command_47="$(if test -d "${path_1613}"; then cd -- "${path_1613}" && pwd -P; else ccdc_parent=$(dirname -- "${path_1613}"); ccdc_name=$(basename -- "${path_1613}"); cd -- "$ccdc_parent" && printf '%s/%s' "$PWD" "$ccdc_name"; fi)"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            source_1614="${command_47}"
+            local command_48
+            command_48="$(basename -- "${source_1614}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            name_1615="${command_48}"
+            test ! -d "${source_1614}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                archive_1612=1
+            fi
+            starts_with__22_v0 "${scratch_1607}" "${source_1614}""/"
+            local ret_starts_with22_v0__160_16="${ret_starts_with22_v0}"
+            if [ "$(( ret_starts_with22_v0__160_16 || $([ "_${source_1614}" != "_/" ]; echo $?) ))" != 0 ]; then
+                print_error__44_v0 "Choose a directory that does not contain the temporary sharing workspace."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            local command_49
+            command_49="$(find "${source_1614}" ! -type f ! -type d -print -quit)"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            local invalid_1618="${command_49}"
+            if [ "$([ "_${invalid_1618}" == "_" ]; echo $?)" != 0 ]; then
+                print_error__44_v0 "Cannot package symlinks or special files: ${invalid_1618}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+        fi
+        for previous_1619 in "${names_1610[@]}"; do
+            if [ "$([ "_${name_1615}" != "_${previous_1619}" ]; echo $?)" != 0 ]; then
+                print_error__44_v0 "Duplicate item basename: ${name_1615}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+        done
+        names_1610+=("${name_1615}")
+        selected_1609+=("${source_1614}")
+    done
+    if [ "${archive_1612}" != 0 ]; then
+        local array_54=("tar" "find" "cp")
+        transfer_require_tools__117_v0 array_54[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepare136_v0=''
+            return "${__status}"
+        fi
+        local members_1620=()
+        local index_1621=0
+        for source_1622 in "${selected_1609[@]}"; do
+            local name_1623="${names_1610[${index_1621}]?"Index out of bounds (at src/modules/share.ab:177:32)"}"
+            local command_58
+            command_58="$(dirname -- "${source_1622}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            local parent_1624="${command_58}"
+            local printable_1625="^[ -~]+\$"
+            (export LC_ALL=C; set -o pipefail; cd -- "${parent_1624}" && find "./${name_1623}" -print0 | while IFS= read -r -d '' ccdc_member; do
+                if [[ ! "$ccdc_member" =~ ${printable_1625} || "$ccdc_member" == *'\'* || "$ccdc_member" == *' -> '* ]]; then exit 1; fi
+            done)
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__44_v0 "Archive names must be printable ASCII without backslashes or the sequence ' -> ': ${source_1622}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            cp -R -P -- "${source_1622}" "${stage_1608}/${name_1623}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__44_v0 "Could not stage selected content."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_share_prepare136_v0=''
+                    return "${__status}"
+                fi
+                ret_share_prepare136_v0=''
+                return 1
+            fi
+            members_1620+=("./""${name_1623}")
+            index_1621="$(( index_1621 + 1 ))"
+        done
+        local payload_1626="${scratch_1607}""/ccdc-share.tar"
+        tar -cf "${payload_1626}" -C "${stage_1608}" "${members_1620[@]}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__44_v0 "Could not create the uncompressed archive."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepare136_v0=''
+                return "${__status}"
+            fi
+            ret_share_prepare136_v0=''
+            return 1
+        fi
+        ret_share_prepare136_v0="${payload_1626}"
+        return 0
+    fi
+    local basename_1627="${names_1610[0]?"Index out of bounds (at src/modules/share.ab:191:28)"}"
+    local command_60
+    command_60="$(printf '%s' "${basename_1627}" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_' | cut -c 1-240)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepare136_v0=''
+        return "${__status}"
+    fi
+    local safe_name_1628="${command_60}"
+    transfer_safe_name__119_v0 "${safe_name_1628}"
+    local ret_transfer_safe_name119_v0__193_12="${ret_transfer_safe_name119_v0}"
+    if [ "$(( ! ret_transfer_safe_name119_v0__193_12 ))" != 0 ]; then
+        safe_name_1628="payload-""${safe_name_1628}"
+    fi
+    transfer_safe_name__119_v0 "${safe_name_1628}"
+    local ret_transfer_safe_name119_v0__194_12="${ret_transfer_safe_name119_v0}"
+    if [ "$(( ! ret_transfer_safe_name119_v0__194_12 ))" != 0 ]; then
+        print_error__44_v0 "Could not prepare a safe upload filename."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepare136_v0=''
+            return "${__status}"
+        fi
+        ret_share_prepare136_v0=''
+        return 1
+    fi
+    local payload_1631="${stage_1608}""/""${safe_name_1628}"
+    cp -- "${selected_1609[0]?"Index out of bounds (at src/modules/share.ab:196:24)"}" "${payload_1631}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepare136_v0=''
+        return "${__status}"
+    fi
+    ret_share_prepare136_v0="${payload_1631}"
+    return 0
+}
+
+# share_prepared(paths: [Text], service: Text, part_size: Text, scratch: Text)
+share_prepared__137_v0() {
+    local paths_1602=("${!1}")
+    local service_1603="${2}"
+    local part_size_1604="${3}"
+    local scratch_1605="${4}"
+    share_prepare__136_v0 paths_1602[@] "${scratch_1605}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local payload_1632="${ret_share_prepare136_v0}"
+    transfer_size__121_v0 "${payload_1632}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local bytes_1639="${ret_transfer_size121_v0}"
+    local command_61
+    command_61="$(basename -- "${payload_1632}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local name_1640="${command_61}"
+    print_verbose__45_v0 "Prepared ${name_1640}: ${bytes_1639} bytes."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    if [ "$([ "_${part_size_1604}" != "_" ]; echo $?)" != 0 ]; then
+        share_upload__135_v0 "${payload_1632}" "${service_1603}" "${scratch_1605}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        local url_1673="${ret_share_upload135_v0}"
+        print_info__41_v0 "Share URL: ${url_1673}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        ret_share_prepared137_v0=''
+        return 0
+    fi
+    local array_62=("split" "sort")
+    transfer_require_tools__117_v0 array_62[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local command_63
+    command_63="$(ccdc_bytes="${bytes_1639}"; ccdc_part_size="${part_size_1604}"; if [ "$ccdc_bytes" = 0 ]; then printf 1; else printf '%s' "$((ccdc_bytes / ccdc_part_size + (ccdc_bytes % ccdc_part_size != 0)))"; fi)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local count_1674="${command_63}"
+    [ "${count_1674}" -le 4096 ]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__44_v0 "Splitting would exceed 4096 parts; choose a larger --part-size."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        ret_share_prepared137_v0=''
+        return 1
+    fi
+    transfer_sha256__123_v0 "${payload_1632}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local hash_1684="${ret_transfer_sha256123_v0}"
+    if [ "$([ "_${bytes_1639}" != "_0" ]; echo $?)" != 0 ]; then
+        : > "${scratch_1605}/part-aaaaaa"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+    else
+        split -a 6 -b "${part_size_1604}" "${payload_1632}" "${scratch_1605}/part-"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+    fi
+    local command_64
+    command_64="$(find "${scratch_1605}" -maxdepth 1 -type f -name 'part-*' -print | LC_ALL=C sort)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local parts_1685="${command_64}"
+    local index_path_1686="${scratch_1605}""/ccdc-share.index"
+    printf 'CCDC-SHARE-INDEX 2
+name %s
+size %s
+sha256 %s
+' "${name_1640}" "${bytes_1639}" "${hash_1684}" > "${index_path_1686}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    split_lines__5_v0 "${parts_1685}"
+    local ret_split_lines5_v0__219_17=("${ret_split_lines5_v0[@]}")
+    for part_1688 in "${ret_split_lines5_v0__219_17[@]}"; do
+        transfer_size__121_v0 "${part_1688}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        local part_bytes_1689="${ret_transfer_size121_v0}"
+        transfer_sha256__123_v0 "${part_1688}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        local part_hash_1690="${ret_transfer_sha256123_v0}"
+        share_upload__135_v0 "${part_1688}" "${service_1603}" "${scratch_1605}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        local url_1691="${ret_share_upload135_v0}"
+        printf 'part %s %s %s
+' "${part_bytes_1689}" "${part_hash_1690}" "${url_1691}" >> "${index_path_1686}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        transfer_size__121_v0 "${index_path_1686}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_prepared137_v0=''
+            return "${__status}"
+        fi
+        local index_bytes_1692="${ret_transfer_size121_v0}"
+        [ "${index_bytes_1692}" -le 1048576 ]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__44_v0 "Share index exceeds the 1 MiB limit."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_share_prepared137_v0=''
+                return "${__status}"
+            fi
+            ret_share_prepared137_v0=''
+            return 1
+        fi
+    done
+    share_upload__135_v0 "${index_path_1686}" "${service_1603}" "${scratch_1605}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+    local index_url_1693="${ret_share_upload135_v0}"
+    print_info__41_v0 "Share index URL: ${index_url_1693}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_prepared137_v0=''
+        return "${__status}"
+    fi
+}
+
+# share_paths(paths: [Text], service: Text, part_size: Text)
+share_paths__138_v0() {
+    local paths_1590=("${!1}")
+    local service_1591="${2}"
+    local part_size_1592="${3}"
+    share_service_valid__130_v0 "${service_1591}"
+    local ret_share_service_valid130_v0__232_12="${ret_share_service_valid130_v0}"
+    if [ "$(( ! ret_share_service_valid130_v0__232_12 ))" != 0 ]; then
+        print_error__44_v0 "Unknown sharing provider: ${service_1591}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_paths138_v0=''
+            return "${__status}"
+        fi
+        ret_share_paths138_v0=''
+        return 1
+    fi
+    share_part_size_valid__131_v0 "${part_size_1592}"
+    local ret_share_part_size_valid131_v0__233_32="${ret_share_part_size_valid131_v0}"
+    if [ "$(( $([ "_${part_size_1592}" == "_" ]; echo $?) && $(( ! ret_share_part_size_valid131_v0__233_32 )) ))" != 0 ]; then
+        print_error__44_v0 "--part-size requires a positive byte count up to 9223372036854775807."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_paths138_v0=''
+            return "${__status}"
+        fi
+        ret_share_paths138_v0=''
+        return 1
+    fi
+    local __length_67=("${paths_1590[@]}")
+    if [ "$(( ${#__length_67[@]} == 0 ))" != 0 ]; then
+        print_error__44_v0 "Select files, directories or '-' for standard input."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_paths138_v0=''
+            return "${__status}"
+        fi
+        ret_share_paths138_v0=''
+        return 1
+    fi
+    local array_68=("mktemp" "mkdir" "rm" "cp" "cat" "basename" "dirname" "find" "tr" "cut" "wc")
+    transfer_require_tools__117_v0 array_68[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_paths138_v0=''
+        return "${__status}"
+    fi
+    local command_69
+    command_69="$(umask 077; mktemp -d "${TMPDIR:-/tmp}/ccdc-share.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_paths138_v0=''
+        return "${__status}"
+    fi
+    local scratch_1600="${command_69}"
+    ccdc_share_workspace="${scratch_1600}"
+      local ccdc_share_exit ccdc_share_int ccdc_share_term ccdc_share_hup
+      ccdc_share_exit=$(trap -p EXIT); ccdc_share_int=$(trap -p INT); ccdc_share_term=$(trap -p TERM); ccdc_share_hup=$(trap -p HUP)
+      trap 'rm -rf -- "$ccdc_share_workspace"' EXIT
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+      trap 'exit 129' HUP
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_paths138_v0=''
+        return "${__status}"
+    fi
+    local result_1601=0
+    share_prepared__137_v0 paths_1590[@] "${service_1591}" "${part_size_1592}" "${scratch_1600}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1694="${__status}"
+        result_1601="${code_1694}"
+    fi
+    rm -rf -- "${scratch_1600}"
+      unset ccdc_share_workspace
+      if [ -n "$ccdc_share_exit" ]; then eval "$ccdc_share_exit"; else trap - EXIT; fi
+      if [ -n "$ccdc_share_int" ]; then eval "$ccdc_share_int"; else trap - INT; fi
+      if [ -n "$ccdc_share_term" ]; then eval "$ccdc_share_term"; else trap - TERM; fi
+      if [ -n "$ccdc_share_hup" ]; then eval "$ccdc_share_hup"; else trap - HUP; fi
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_share_paths138_v0=''
+        return "${__status}"
+    fi
+    if [ "$(( result_1601 != 0 ))" != 0 ]; then
+        print_error__44_v0 "Sharing failed; temporary prepared content was removed."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_share_paths138_v0=''
+            return "${__status}"
+        fi
+        ret_share_paths138_v0=''
+        return "${result_1601}"
+    fi
+}
+
+# print_help()
+print_help__139_v0() {
+    print_banner__46_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help139_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc share [--service NAME] [--part-size BYTES] [--verbose] [--] FILE|DIR|- ..."
+    echo "Services: auto, termbin, tmpfiles, tempfile, transfr, catbox"
+    echo "Files remain byte-exact; directories and multiple inputs become an uncompressed .tar."
+    echo "'-' explicitly reads standard input. No inputs prints this help."
+    printf '%s\n' "--part-size creates ordered parts and a SHA-256-checked share index."
+    echo "termbin has a conservative 32767-byte text cap; HTTP providers need curl, JSON providers jq."
+    echo "Share only content you intend to publish to the selected third-party service."
+}
+
+typeset -r args_19=("$0" "$@")
+configure_printing__39_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+service_28="auto"
+part_size_29=""
+verbose_30=0
+positional_31=0
+paths_32=()
+index_33=1
+__length_72=("${args_19[@]}")
+while [ "$(( index_33 < ${#__length_72[@]} ))" != 0 ]; do
+    arg_34="${args_19[${index_33}]?"Index out of bounds (at src/modules/share.ab:276:26)"}"
+    starts_with__22_v0 "${arg_34}" "-"
+    ret_starts_with22_v0__293_32="${ret_starts_with22_v0}"
+    if [ "$(( $(( ! positional_31 )) && $(( $([ "_${arg_34}" != "_--help" ]; echo $?) || $([ "_${arg_34}" != "_-h" ]; echo $?) )) ))" != 0 ]; then
+        print_help__139_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    elif [ "$(( $(( ! positional_31 )) && $([ "_${arg_34}" != "_--" ]; echo $?) ))" != 0 ]; then
+        positional_31=1
+    elif [ "$(( $(( ! positional_31 )) && $(( $([ "_${arg_34}" != "_--verbose" ]; echo $?) || $([ "_${arg_34}" != "_-v" ]; echo $?) )) ))" != 0 ]; then
+        verbose_30=1
+    elif [ "$(( $(( ! positional_31 )) && $([ "_${arg_34}" != "_--service" ]; echo $?) ))" != 0 ]; then
+        index_33="$(( index_33 + 1 ))"
+        __length_73=("${args_19[@]}")
+        if [ "$(( index_33 >= ${#__length_73[@]} ))" != 0 ]; then
+            print_error__44_v0 "--service requires a provider name."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+        service_28="${args_19[${index_33}]?"Index out of bounds (at src/modules/share.ab:284:32)"}"
+        share_service_valid__130_v0 "${service_28}"
+        ret_share_service_valid130_v0__285_24="${ret_share_service_valid130_v0}"
+        if [ "$(( ! ret_share_service_valid130_v0__285_24 ))" != 0 ]; then
+            print_error__44_v0 "Unknown sharing provider: ${service_28}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+    elif [ "$(( $(( ! positional_31 )) && $([ "_${arg_34}" != "_--part-size" ]; echo $?) ))" != 0 ]; then
+        index_33="$(( index_33 + 1 ))"
+        __length_74=("${args_19[@]}")
+        if [ "$(( index_33 >= ${#__length_74[@]} ))" != 0 ]; then
+            print_error__44_v0 "--part-size requires a positive byte count."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+        part_size_29="${args_19[${index_33}]?"Index out of bounds (at src/modules/share.ab:290:34)"}"
+        share_part_size_valid__131_v0 "${part_size_29}"
+        ret_share_part_size_valid131_v0__291_24="${ret_share_part_size_valid131_v0}"
+        if [ "$(( ! ret_share_part_size_valid131_v0__291_24 ))" != 0 ]; then
+            print_error__44_v0 "--part-size requires a positive byte count up to 9223372036854775807."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+    elif [ "$(( $(( $(( ! positional_31 )) && ret_starts_with22_v0__293_32 )) && $([ "_${arg_34}" == "_-" ]; echo $?) ))" != 0 ]; then
+        print_error__44_v0 "Unknown option: ${arg_34}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 1
+    else
+        paths_32+=("${arg_34}")
+    fi
+    index_33="$(( index_33 + 1 ))"
+done
+__length_76=("${paths_32[@]}")
+if [ "$(( ${#__length_76[@]} == 0 ))" != 0 ]; then
+    print_help__139_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 0
+fi
+transfer_start_printing__116_v0 "${__MODULE_NAME_0}" "${verbose_30}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+share_paths__138_v0 paths_32[@] "${service_28}" "${part_size_29}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi

@@ -1,0 +1,1076 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_982="${1}"
+    local delimiter_983="${2}"
+    local result_984=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_983}" read -rd '' -A result_984 < <(printf %s "$text_982")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_983}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_984+=("$REPLY"); done < <(echo "$text_982")
+            __status=$?
+        else
+            IFS="${delimiter_983}" read -rd '' -a result_984 < <(printf %s "$text_982")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_983}" read -rd '' -a result_984 < <(printf %s "$text_982")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_984[@]}")
+    return 0
+}
+
+# split_lines(text: Text)
+split_lines__5_v0() {
+    local text_1072="${1}"
+    split__4_v0 "${text_1072}" "
+"
+    ret_split_lines5_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_1001="${1}"
+    local result_1002=""
+    result_1002="${text_1001#${text_1001%%[![:space:]]*}}"
+    __status=$?
+    result_1002="${result_1002%${result_1002##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_1002}"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_978="${1}"
+    local prefix_979="${2}"
+    [[ "${text_978}" == "${prefix_979}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__23_v0() {
+    local text_980="${1}"
+    local suffix_981="${2}"
+    [[ "${text_980}" == *"${suffix_981}" ]]
+    __status=$?
+    ret_ends_with23_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__24_v0() {
+    local text_1007="${1}"
+    local index_1008="${2}"
+    local length_1009="${3}"
+    local result_1010=""
+    if [ "$(( length_1009 == 0 ))" != 0 ]; then
+        local __length_1="${text_1007}"
+        length_1009="$(( ${#__length_1} - index_1008 ))"
+    fi
+    if [ "$(( length_1009 <= 0 ))" != 0 ]; then
+        ret_slice24_v0="${result_1010}"
+        return 0
+    fi
+    result_1010="${text_1007: ${index_1008}: ${length_1009}}"
+    __status=$?
+    ret_slice24_v0="${result_1010}"
+    return 0
+}
+
+# dir_exists(path: Text)
+dir_exists__41_v0() {
+    local path_1015="${1}"
+    [ -d "${path_1015}" ]
+    __status=$?
+    ret_dir_exists41_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_exists(path: Text)
+file_exists__42_v0() {
+    local path_994="${1}"
+    [ -f "${path_994}" ]
+    __status=$?
+    ret_file_exists42_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_read(path: Text)
+file_read__43_v0() {
+    local path_995="${1}"
+    local command_2
+    command_2="$(< "${path_995}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_read43_v0=''
+        return "${__status}"
+    fi
+    ret_file_read43_v0="${command_2}"
+    return 0
+}
+
+# file_write(path: Text, content: Text)
+file_write__44_v0() {
+    local path_1037="${1}"
+    local content_1038="${2}"
+    local command_3
+    command_3="$(printf '%s
+' "${content_1038}" > "${path_1037}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_write44_v0=''
+        return "${__status}"
+    fi
+    ret_file_write44_v0="${command_3}"
+    return 0
+}
+
+# dir_create(path: Text)
+dir_create__47_v0() {
+    local path_1014="${1}"
+    dir_exists__41_v0 "${path_1014}"
+    local ret_dir_exists41_v0__87_12="${ret_dir_exists41_v0}"
+    if [ "$(( ! ret_dir_exists41_v0__87_12 ))" != 0 ]; then
+        mkdir -p "${path_1014}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_dir_create47_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+__VERBOSITY_5=0
+__GITHUB_URL_6="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/linux/"
+__MOD_DIR_10="/usr/lib/ccdc/modules/"
+# log(message: Text, level: Int)
+log__65_v0() {
+    local message_991="${1}"
+    local level_992="${2}"
+    local log_levels_993=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_5 >= level_992 )) && $(( __VERBOSITY_5 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_993[${level_992}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_991}"
+    fi
+}
+
+# error(message: Text)
+error__66_v0() {
+    local message_986="${1}"
+    echo "[ERROR]: ""${message_986}"
+}
+
+# build_url(relative_path: Text)
+build_url__69_v0() {
+    local relative_path_1018="${1}"
+    local base_1019="${__GITHUB_URL_6}"
+    local __length_5="${base_1019}"
+    while [ "$(( ${#__length_5} > 0 ))" != 0 ]; do
+        ends_with__23_v0 "${base_1019}" "/"
+        local ret_ends_with23_v0__9_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__9_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_6="${base_1019}"
+        slice__24_v0 "${base_1019}" 0 "$(( ${#__length_6} - 1 ))"
+        base_1019="${ret_slice24_v0}"
+    done
+    ret_build_url69_v0="${base_1019}""/""${relative_path_1018}"
+    return 0
+}
+
+# module_path_safe(mod_name: Text)
+module_path_safe__70_v0() {
+    local mod_name_977="${1}"
+    starts_with__22_v0 "${mod_name_977}" "/"
+    local ret_starts_with22_v0__17_26="${ret_starts_with22_v0}"
+    ends_with__23_v0 "${mod_name_977}" "/"
+    local ret_ends_with23_v0__17_56="${ret_ends_with23_v0}"
+    if [ "$(( $(( $([ "_${mod_name_977}" != "_" ]; echo $?) || ret_starts_with22_v0__17_26 )) || ret_ends_with23_v0__17_56 ))" != 0 ]; then
+        ret_module_path_safe70_v0=0
+        return 0
+    fi
+    split__4_v0 "${mod_name_977}" "/"
+    local ret_split4_v0__18_22=("${ret_split4_v0[@]}")
+    for component_985 in "${ret_split4_v0__18_22[@]}"; do
+        if [ "$(( $([ "_${component_985}" != "_." ]; echo $?) || $([ "_${component_985}" != "_.." ]; echo $?) ))" != 0 ]; then
+            ret_module_path_safe70_v0=0
+            return 0
+        fi
+    done
+    ret_module_path_safe70_v0=1
+    return 0
+}
+
+# require_module_path(mod_name: Text)
+require_module_path__71_v0() {
+    local mod_name_976="${1}"
+    module_path_safe__70_v0 "${mod_name_976}"
+    local ret_module_path_safe70_v0__25_12="${ret_module_path_safe70_v0}"
+    if [ "$(( ! ret_module_path_safe70_v0__25_12 ))" != 0 ]; then
+        error__66_v0 "MODULE: Expected a relative module name without . or .. path components"
+        ret_require_module_path71_v0=''
+        return 1
+    fi
+}
+
+# manifest_path()
+manifest_path__72_v0() {
+    local base_1006="${__MOD_DIR_10}"
+    local __length_9="${base_1006}"
+    while [ "$(( ${#__length_9} > 1 ))" != 0 ]; do
+        ends_with__23_v0 "${base_1006}" "/"
+        local ret_ends_with23_v0__37_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__37_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_10="${base_1006}"
+        slice__24_v0 "${base_1006}" 0 "$(( ${#__length_10} - 1 ))"
+        base_1006="${ret_slice24_v0}"
+    done
+    local command_11
+    command_11="$(dirname "${base_1006}")"
+    __status=$?
+    ret_manifest_path72_v0="${command_11}""/SHA256SUMS"
+    return 0
+}
+
+# verify_module_hash(mod_name: Text, mod_code: Text)
+verify_module_hash__73_v0() {
+    local mod_name_1004="${1}"
+    local mod_code_1005="${2}"
+    manifest_path__72_v0 
+    local manifest_1011="${ret_manifest_path72_v0}"
+    file_exists__42_v0 "${manifest_1011}"
+    local ret_file_exists42_v0__46_12="${ret_file_exists42_v0}"
+    if [ "$(( ! ret_file_exists42_v0__46_12 ))" != 0 ]; then
+        ret_verify_module_hash73_v0=''
+        return 0
+    fi
+    local command_12
+    command_12="$(awk -v n="modules/${mod_name_1004}" '$2 == n { print $1; exit }' "${manifest_1011}")"
+    __status=$?
+    local expected_1012="${command_12}"
+    if [ "$([ "_${expected_1012}" != "_" ]; echo $?)" != 0 ]; then
+        error__66_v0 "VERIFY: ${mod_name_1004} is not listed in ${manifest_1011}; refusing an unpinned module"
+        ret_verify_module_hash73_v0=''
+        return 1
+    fi
+    local command_13
+    command_13="$(printf '%s
+' "${mod_code_1005}" | sha256sum | cut -d' ' -f1)"
+    __status=$?
+    local actual_1013="${command_13}"
+    if [ "$([ "_${actual_1013}" == "_${expected_1012}" ]; echo $?)" != 0 ]; then
+        error__66_v0 "VERIFY: ${mod_name_1004} SHA-256 mismatch (expected ${expected_1012}, got ${actual_1013}); the download or cache was changed"
+        ret_verify_module_hash73_v0=''
+        return 1
+    fi
+    log__65_v0 "VERIFY: ${mod_name_1004} matches ${manifest_1011}" 1
+}
+
+# validate_module(mod_name: Text, mod_code: Text)
+validate_module__74_v0() {
+    local mod_name_999="${1}"
+    local mod_code_1000="${2}"
+    require_module_path__71_v0 "${mod_name_999}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_module74_v0=''
+        return "${__status}"
+    fi
+    trim__10_v0 "${mod_code_1000}"
+    local ret_trim10_v0__63_8="${ret_trim10_v0}"
+    if [ "$([ "_${ret_trim10_v0__63_8}" != "_" ]; echo $?)" != 0 ]; then
+        error__66_v0 "VALIDATE_MODULE: ${mod_name_999}: empty Bash script"
+        ret_validate_module74_v0=''
+        return 1
+    fi
+    printf '%s
+' "${mod_code_1000}" | bash -n
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1003="${__status}"
+        error__66_v0 "VALIDATE_MODULE: ${mod_name_999}: invalid Bash syntax (exit ${code_1003})"
+        ret_validate_module74_v0=''
+        return "${code_1003}"
+    fi
+    log__65_v0 "VALIDATE_MODULE: ${mod_name_999}: nonempty Bash syntax valid" 2
+}
+
+# is_downloaded(mod_name: Text)
+is_downloaded__75_v0() {
+    local mod_name_989="${1}"
+    module_path_safe__70_v0 "${mod_name_989}"
+    local ret_module_path_safe70_v0__77_12="${ret_module_path_safe70_v0}"
+    if [ "$(( ! ret_module_path_safe70_v0__77_12 ))" != 0 ]; then
+        ret_is_downloaded75_v0=0
+        return 0
+    fi
+    local mod_path_990="${__MOD_DIR_10}""${mod_name_989}"
+    log__65_v0 "IS_DOWNLOADED: Resolved mod_name = ${mod_path_990}" 2
+    log__65_v0 "IS_DOWNLOADED: Checking if ${mod_path_990} is downloaded" 1
+    file_exists__42_v0 "${__MOD_DIR_10}""${mod_name_989}"
+    local ret_file_exists42_v0__81_8="${ret_file_exists42_v0}"
+    if [ "${ret_file_exists42_v0__81_8}" != 0 ]; then
+        log__65_v0 "IS_DOWNLOADED: ${mod_path_990} is downloaded" 1
+        ret_is_downloaded75_v0=1
+        return 0
+    else
+        log__65_v0 "IS_DOWNLOADED: ${mod_path_990} not downloaded" 1
+        ret_is_downloaded75_v0=0
+        return 0
+    fi
+}
+
+# download(mod_name: Text)
+download__76_v0() {
+    local mod_name_1017="${1}"
+    require_module_path__71_v0 "${mod_name_1017}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_download76_v0=''
+        return "${__status}"
+    fi
+    build_url__69_v0 "modules/""${mod_name_1017}"
+    local url_1020="${ret_build_url69_v0}"
+    local destination_1021="${__MOD_DIR_10}""${mod_name_1017}"
+    log__65_v0 "DOWNLOAD: Downloading ${mod_name_1017}" 0
+    log__65_v0 "DOWNLOAD: URL = ${url_1020}; destination = ${destination_1021}" 2
+    local mod_code_1022=""
+    local download_status_1023=0
+    local has_curl_1024=1
+    command -v curl > /dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        has_curl_1024=0
+    fi
+    if [ "${has_curl_1024}" != 0 ]; then
+        local command_14
+        command_14="$(curl --fail --location --silent --show-error "${url_1020}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1025="${__status}"
+            download_status_1023="${code_1025}"
+        fi
+        mod_code_1022="${command_14}"
+    else
+        local has_wget_1026=1
+        command -v wget > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            has_wget_1026=0
+        fi
+        if [ "$(( ! has_wget_1026 ))" != 0 ]; then
+            error__66_v0 "DOWNLOAD: ${mod_name_1017}: no curl or wget; URL = ${url_1020}; destination = ${destination_1021}; exit 1"
+            ret_download76_v0=''
+            return 1
+        fi
+        local command_15
+        command_15="$(wget --no-verbose --output-document=- "${url_1020}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1027="${__status}"
+            download_status_1023="${code_1027}"
+        fi
+        mod_code_1022="${command_15}"
+    fi
+    if [ "$(( download_status_1023 != 0 ))" != 0 ]; then
+        error__66_v0 "DOWNLOAD: ${mod_name_1017}: failed; URL = ${url_1020}; destination = ${destination_1021}; exit ${download_status_1023}"
+        ret_download76_v0=''
+        return "${download_status_1023}"
+    fi
+    validate_module__74_v0 "${mod_name_1017}" "${mod_code_1022}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1028="${__status}"
+        error__66_v0 "DOWNLOAD: ${mod_name_1017}: invalid response; URL = ${url_1020}; destination = ${destination_1021}; exit ${code_1028}"
+        ret_download76_v0=''
+        return "${code_1028}"
+    fi
+    verify_module_hash__73_v0 "${mod_name_1017}" "${mod_code_1022}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1029="${__status}"
+        error__66_v0 "DOWNLOAD: ${mod_name_1017}: hash check failed; URL = ${url_1020}; destination = ${destination_1021}; exit ${code_1029}"
+        ret_download76_v0=''
+        return "${code_1029}"
+    fi
+    log__65_v0 "DOWNLOAD: Downloaded and validated ${mod_name_1017}" 1
+    ret_download76_v0="${mod_code_1022}"
+    return 0
+}
+
+# write_dep(mod_name: Text, dep_code: Text)
+write_dep__77_v0() {
+    local mod_name_1031="${1}"
+    local dep_code_1032="${2}"
+    require_module_path__71_v0 "${mod_name_1031}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_write_dep77_v0=''
+        return "${__status}"
+    fi
+    local dep_path_1033="${__MOD_DIR_10}""${mod_name_1031}"
+    log__65_v0 "WRITE_DEP: Resolved dep_path = ${dep_path_1033}" 2
+    log__65_v0 "WRITE_DEP: Writing ${dep_path_1033}" 0
+    local command_16
+    command_16="$(mktemp "${dep_path_1033}.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1034="${__status}"
+        error__66_v0 "WRITE_DEP: Failed to create temporary file for ${dep_path_1033} (exit ${code_1034})"
+        ret_write_dep77_v0=''
+        return "${code_1034}"
+    fi
+    local temp_path_1035="${command_16}"
+    local write_status_1036=0
+    file_write__44_v0 "${temp_path_1035}" "${dep_code_1032}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1039="${__status}"
+        write_status_1036="${code_1039}"
+    fi
+    if [ "$(( write_status_1036 == 0 ))" != 0 ]; then
+        test ! -d "${dep_path_1033}" && chmod 644 "${temp_path_1035}" && mv -f -- "${temp_path_1035}" "${dep_path_1033}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1040="${__status}"
+            write_status_1036="${code_1040}"
+        fi
+    fi
+    if [ "$(( write_status_1036 != 0 ))" != 0 ]; then
+        rm -f -- "${temp_path_1035}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_write_dep77_v0=''
+            return "${__status}"
+        fi
+        error__66_v0 "WRITE_DEP: Failed to save ${dep_path_1033} (exit ${write_status_1036}); existing cache unchanged"
+        ret_write_dep77_v0=''
+        return "${write_status_1036}"
+    fi
+    log__65_v0 "WRITE_DEP: Saved ${dep_path_1033}" 1
+}
+
+# make_ccdc_dir()
+make_ccdc_dir__78_v0() {
+    log__65_v0 "MAKE_CCDC_DIR: Creating ${__MOD_DIR_10}" 0
+    dir_create__47_v0 "${__MOD_DIR_10}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1016="${__status}"
+        error__66_v0 "MAKE_CCDC_DIR: Failed to create ${__MOD_DIR_10} (exit ${code_1016})"
+        ret_make_ccdc_dir78_v0=''
+        return "${code_1016}"
+    fi
+    log__65_v0 "MAKE_CCDC_DIR: Directory ready" 1
+}
+
+# ensure_module(mod_name: Text)
+ensure_module__79_v0() {
+    local mod_name_987="${1}"
+    local mod_path_988="${__MOD_DIR_10}""${mod_name_987}"
+    is_downloaded__75_v0 "${mod_name_987}"
+    local ret_is_downloaded75_v0__173_8="${ret_is_downloaded75_v0}"
+    if [ "${ret_is_downloaded75_v0__173_8}" != 0 ]; then
+        file_read__43_v0 "${__MOD_DIR_10}""${mod_name_987}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_996="${__status}"
+            error__66_v0 "CACHE: Cannot read ${mod_path_988} (exit ${code_996})"
+            ret_ensure_module79_v0=''
+            return "${code_996}"
+        fi
+        local cached_code_997="${ret_file_read43_v0}"
+        local valid_998=1
+        validate_module__74_v0 "${mod_name_987}" "${cached_code_997}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            valid_998=0
+        fi
+        if [ "${valid_998}" != 0 ]; then
+            verify_module_hash__73_v0 "${mod_name_987}" "${cached_code_997}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                valid_998=0
+            fi
+        fi
+        if [ "${valid_998}" != 0 ]; then
+            log__65_v0 "CACHE: Keeping validated ${mod_name_987}" 1
+            ret_ensure_module79_v0=''
+            return 0
+        fi
+        log__65_v0 "CACHE: Replacing invalid ${mod_path_988}" 0
+    fi
+    make_ccdc_dir__78_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module79_v0=''
+        return "${__status}"
+    fi
+    download__76_v0 "${mod_name_987}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module79_v0=''
+        return "${__status}"
+    fi
+    local mod_code_1030="${ret_download76_v0}"
+    write_dep__77_v0 "${mod_name_987}" "${mod_code_1030}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module79_v0=''
+        return "${__status}"
+    fi
+}
+
+# import_module(module_name: Text)
+import_module__80_v0() {
+    local module_name_975="${1}"
+    require_module_path__71_v0 "${module_name_975}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module80_v0=''
+        return "${__status}"
+    fi
+    ensure_module__79_v0 "${module_name_975}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module80_v0=''
+        return "${__status}"
+    fi
+}
+
+# require_modules(module_names: [Text])
+require_modules__81_v0() {
+    local module_names_970=("${!1}")
+    local prepared_971=()
+    for module_name_972 in "${module_names_970[@]}"; do
+        local ready_973=0
+        for name_974 in "${prepared_971[@]}"; do
+            if [ "$([ "_${name_974}" != "_${module_name_972}" ]; echo $?)" != 0 ]; then
+                ready_973=1
+            fi
+        done
+        if [ "$(( ! ready_973 ))" != 0 ]; then
+            import_module__80_v0 "${module_name_972}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_require_modules81_v0=''
+                return "${__status}"
+            fi
+            prepared_971+=("${module_name_972}")
+        fi
+    done
+}
+
+# require_root()
+require_root__85_v0() {
+    local command_23
+    command_23="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_require_root85_v0=''
+        return "${__status}"
+    fi
+    local uid_91="${command_23}"
+    if [ "$([ "_${uid_91}" == "_0" ]; echo $?)" != 0 ]; then
+        echo "Run this action as root or with sudo."
+        ret_require_root85_v0=''
+        return 1
+    fi
+}
+
+__MOD_DIR_20="/usr/lib/ccdc/modules/"
+__LOG_ROOT_23="/var/ccdc"
+printing_module_24=""
+printing_verbose_25=0
+printing_log_to_file_26=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__95_v0() {
+    local module_name_57="${1}"
+    local verbose_58="${2}"
+    local log_to_file_59="${3}"
+    local module_pattern_60="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_57}" =~ ${module_pattern_60} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_57}"
+        ret_configure_printing95_v0=''
+        return 1
+    fi
+    printing_module_24="${module_name_57}"
+    printing_verbose_25="${verbose_58}"
+    printing_log_to_file_26="${log_to_file_59}"
+}
+
+# print(message: Text, kind: Text)
+print__96_v0() {
+    local message_82="${1}"
+    local kind_83="${2}"
+    if [ "$([ "_${printing_module_24}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print96_v0=''
+        return 1
+    fi
+    local color_84="36"
+    if [ "$(( $([ "_${kind_83}" != "_INFO" ]; echo $?) || $([ "_${kind_83}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_83}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_84="32"
+    elif [ "$([ "_${kind_83}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_84="33"
+    elif [ "$([ "_${kind_83}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_84="31"
+    elif [ "$(( $([ "_${kind_83}" != "_HEADER" ]; echo $?) || $([ "_${kind_83}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_84="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_83}"
+        ret_print96_v0=''
+        return 1
+    fi
+    local path_85="${__LOG_ROOT_23}""/""${printing_module_24}"".log"
+    local show_86
+    show_86="$(( $([ "_${kind_83}" == "_VERBOSE" ]; echo $?) || printing_verbose_25 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_82}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_86}" = 1 ]; then
+                if [ "${kind_83}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_84}" "${kind_83}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_83}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_26}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_23}" &&
+        (test ! -e "${__LOG_ROOT_23}" || test -d "${__LOG_ROOT_23}") &&
+        mkdir -p -- "${__LOG_ROOT_23}" && chmod 700 "${__LOG_ROOT_23}" &&
+        test ! -L "${path_85}" && (test ! -e "${path_85}" || test -f "${path_85}") &&
+        touch "${path_85}" && chmod 600 "${path_85}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_83}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_85}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_83}" "$ccdc_print_line" >> "${path_85}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_87="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_85}"
+        ret_print96_v0=''
+        return "${code_87}"
+    fi
+}
+
+# print_success(message: Text)
+print_success__98_v0() {
+    local message_1075="${1}"
+    print__96_v0 "${message_1075}" "SUCCESS"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_success98_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_warning(message: Text)
+print_warning__99_v0() {
+    local message_1070="${1}"
+    print__96_v0 "${message_1070}" "WARNING"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_warning99_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__100_v0() {
+    local message_89="${1}"
+    print__96_v0 "${message_89}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error100_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__102_v0() {
+    local message_81="${1}"
+    print__96_v0 "${message_81}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner102_v0=''
+        return "${__status}"
+    fi
+}
+
+__CHANGES_LOG_28="/var/ccdc/changes.log"
+# state_dir(sub: Text)
+state_dir__111_v0() {
+    local sub_1044="${1}"
+    local path_1045="${__LOG_ROOT_23}"
+    if [ "$([ "_${sub_1044}" == "_" ]; echo $?)" != 0 ]; then
+        path_1045="${__LOG_ROOT_23}""/""${sub_1044}"
+    fi
+    umask 077
+      test ! -L "${__LOG_ROOT_23}" && (test ! -e "${__LOG_ROOT_23}" || test -d "${__LOG_ROOT_23}") &&
+      mkdir -p -- "${__LOG_ROOT_23}" && chmod 700 "${__LOG_ROOT_23}" &&
+      test ! -L "${path_1045}" && mkdir -p -- "${path_1045}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1046="${__status}"
+        echo "[ERROR] Cannot prepare state directory ${path_1045}"
+        ret_state_dir111_v0=''
+        return "${code_1046}"
+    fi
+    ret_state_dir111_v0="${path_1045}"
+    return 0
+}
+
+# timestamp()
+timestamp__112_v0() {
+    local command_24
+    command_24="$(date '+%Y%m%d-%H%M%S')"
+    __status=$?
+    ret_timestamp112_v0="${command_24}"
+    return 0
+}
+
+# note_change(module_name: Text, message: Text)
+note_change__114_v0() {
+    local module_name_1078="${1}"
+    local message_1079="${2}"
+    state_dir__111_v0 ""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_note_change114_v0=''
+        return 0
+    fi
+    printf '%s %s: %s
+' "$(date '+%F %T')" "${module_name_1078}" "$(printf '%s' "${message_1079}" | tr '
+' '  ')" >> "${__CHANGES_LOG_28}"
+    __status=$?
+}
+
+__OS_FAMILY_31="unknown"
+__OS_PRETTY_33="unknown"
+__OS_PM_36="none"
+__OS_INIT_37="sysv"
+__OS_BUSYBOX_38=0
+__OS_MAC_39="none"
+__OS_FWMGR_40="none"
+os_detected_50=0
+# os_detect()
+os_detect__124_v0() {
+    if [ "${os_detected_50}" != 0 ]; then
+        ret_os_detect124_v0=''
+        return 0
+    fi
+    os_detected_50=1
+    local command_25
+    command_25="$(:; (
+have() { command -v "$1" >/dev/null 2>&1; }
+osr() { sed -n "s/^$1=//p" /etc/os-release 2>/dev/null | head -1 | tr -d '"|'; }
+id_=$(osr ID); like=$(osr ID_LIKE); pretty=$(osr PRETTY_NAME); ver=$(osr VERSION_ID)
+[ -z "$pretty" ] && [ -f /etc/redhat-release ] && pretty=$(head -1 /etc/redhat-release | tr -d '|')
+[ -z "$pretty" ] && [ -f /etc/alpine-release ] && pretty="Alpine $(cat /etc/alpine-release)"
+[ -z "$pretty" ] && pretty="$(uname -s) (unknown distro)"
+case " $id_ $like " in
+  *" alpine "*) fam=alpine;;
+  *" debian "*|*" ubuntu "*) fam=debian;;
+  *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*|*" amzn "*) fam=rhel;;
+  *" suse "*|*" opensuse "*|*" sles "*) fam=suse;;
+  *" arch "*|*" manjaro "*) fam=arch;;
+  *) fam=unknown
+     [ -f /etc/redhat-release ] && fam=rhel; [ -f /etc/debian_version ] && fam=debian; [ -f /etc/alpine-release ] && fam=alpine;;
+esac
+case "$fam" in
+  debian) pkg=dpkg;; rhel|suse) pkg=rpm;; alpine) pkg=apk;; arch) pkg=pacman;;
+  *) pkg=none; have dpkg && [ -d /var/lib/dpkg/info ] && pkg=dpkg; have rpm && [ "$pkg" = none ] && pkg=rpm
+     [ -f /lib/apk/db/installed ] && pkg=apk; have pacman && [ "$pkg" = none ] && pkg=pacman;;
+esac
+pm=none; for x in apt-get dnf yum apk zypper pacman; do have "$x" && { pm=$x; break; }; done
+[ "$fam" = rhel ] && have dnf && pm=dnf
+if [ -d /run/systemd/system ]; then init=systemd
+elif have rc-service || [ -x /sbin/openrc-run ] || [ -x /sbin/openrc ]; then init=openrc
+else init=sysv; fi
+bb=0; case "$(readlink -f "$(command -v ls)" 2>/dev/null)" in *busybox*) bb=1;; esac
+mac=none
+if have getenforce && [ -n "$(getenforce 2>/dev/null)" ] && [ "$(getenforce 2>/dev/null)" != Disabled ]; then mac=selinux
+elif [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ]; then mac=apparmor; fi
+fwmgr=none
+if have firewall-cmd && timeout 5 firewall-cmd --state 2>/dev/null | grep -q running; then fwmgr=firewalld
+elif have ufw && timeout 5 ufw status 2>/dev/null | grep -qi 'status: active'; then fwmgr=ufw; fi
+sshd=$(command -v sshd 2>/dev/null); [ -z "$sshd" ] && [ -x /usr/sbin/sshd ] && sshd=/usr/sbin/sshd
+sshsvc=sshd
+if [ -f /lib/systemd/system/ssh.service ] || [ -f /usr/lib/systemd/system/ssh.service ] || { [ -x /etc/init.d/ssh ] && [ ! -x /etc/init.d/sshd ]; }; then sshsvc=ssh; fi
+if [ -z "$sshd" ] && have dropbear; then sshsvc=dropbear; sshd=none; fi
+[ -z "$sshd" ] && sshd=none
+nologin=/sbin/nologin; [ -x /usr/sbin/nologin ] && nologin=/usr/sbin/nologin; [ -x "$nologin" ] || nologin=/bin/false
+grp_exists() { grep -q "^$1:" /etc/group 2>/dev/null; }
+admins=""; for x in wheel sudo admin; do grp_exists "$x" && admins="$admins $x"; done
+admins=${admins# }; [ -z "$admins" ] && admins=none
+case "$fam" in debian) sudogrp=sudo;; *) sudogrp=wheel;; esac
+grp_exists "$sudogrp" || { [ "$admins" != none ] && sudogrp=${admins%% *}; }
+doas=0; { have doas || [ -f /etc/doas.conf ] || [ -d /etc/doas.d ]; } && doas=1
+journal=0; [ "$init" = systemd ] && have journalctl && journal=1
+authlog=none; for x in /var/log/auth.log /var/log/secure /var/log/messages; do [ -s "$x" ] && { authlog=$x; break; }; done
+uidmin=$(awk '/^UID_MIN/{print $2}' /etc/login.defs 2>/dev/null); uidmin=${uidmin:-1000}
+printf '%s|' "$fam" "${id_:-unknown}" "$pretty" "${ver:-none}" "$pkg" "$pm" "$init" "$bb" "$mac" "$fwmgr" "$sshd" "$sshsvc" "$nologin" "$sudogrp" "$admins" "$doas" "$journal" "$authlog" "$uidmin"
+echo end
+        ))"
+    __status=$?
+    local raw_1057="${command_25}"
+    split__4_v0 "${raw_1057}" "|"
+    local f_1058=("${ret_split4_v0[@]}")
+    local __length_26=("${f_1058[@]}")
+    if [ "$(( ${#__length_26[@]} < 20 ))" != 0 ]; then
+        ret_os_detect124_v0=''
+        return 0
+    fi
+    __OS_FAMILY_31="${f_1058[0]?"Index out of bounds (at src/modules/../utils/os.ab:114:19)"}"
+    __OS_PRETTY_33="${f_1058[2]?"Index out of bounds (at src/modules/../utils/os.ab:116:19)"}"
+    __OS_PM_36="${f_1058[5]?"Index out of bounds (at src/modules/../utils/os.ab:119:15)"}"
+    __OS_INIT_37="${f_1058[6]?"Index out of bounds (at src/modules/../utils/os.ab:120:17)"}"
+    __OS_BUSYBOX_38="$([ "_${f_1058[7]?"Index out of bounds (at src/modules/../utils/os.ab:121:20)"}" != "_1" ]; echo $?)"
+    __OS_MAC_39="${f_1058[8]?"Index out of bounds (at src/modules/../utils/os.ab:122:16)"}"
+    __OS_FWMGR_40="${f_1058[9]?"Index out of bounds (at src/modules/../utils/os.ab:123:18)"}"
+    __OS_DOAS_46="$([ "_${f_1058[15]?"Index out of bounds (at src/modules/../utils/os.ab:129:17)"}" != "_1" ]; echo $?)"
+    __OS_JOURNAL_47="$([ "_${f_1058[16]?"Index out of bounds (at src/modules/../utils/os.ab:130:20)"}" != "_1" ]; echo $?)"
+    local uid_min_1059="${f_1058[18]?"Index out of bounds (at src/modules/../utils/os.ab:132:23)"}"
+    [[ "${uid_min_1059}" =~ ^[0-9]+$ ]]
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        :
+    fi
+}
+
+# os_summary()
+os_summary__125_v0() {
+    os_detect__124_v0 
+    local extra_1060=""
+    if [ "${__OS_BUSYBOX_38}" != 0 ]; then
+        extra_1060=", BusyBox"
+    fi
+    ret_os_summary125_v0="${__OS_PRETTY_33} (${__OS_FAMILY_31}, ${__OS_PM_36}, ${__OS_INIT_37}${extra_1060}, MAC ${__OS_MAC_39}, firewall manager ${__OS_FWMGR_40})"
+    return 0
+}
+
+__MODULE_NAME_0="selftest"
+__MODULE_REQUIRE_1=("info" "discover" "harden" "evict" "ssh" "fw" "check" "rebase" "hunt" "recon" "report" "mail" "db" "containers" "integrity")
+__ERROR_RE_51="command not found|syntax error|unbound variable|invalid option|unrecognized option|illegal option|bad substitution|integer expression expected|too many arguments|unary operator expected|binary operator expected|ambiguous redirect|printf: |awk: |sed: -e|sed: [^ ]* unknown|grep: (Invalid|Unmatched|trailing|warning)|applet not found|bad array subscript|division by 0|Index out of bounds"
+# print_help()
+print_help__128_v0() {
+    print_banner__102_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help128_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc selftest [-v]"
+    echo "Runs info, discover, every --audit, fw --render, check, rebase, hunt, recon and report with"
+    echo "CCDC_DRYRUN=1 and no input (nothing is applied), then lists script errors per module."
+    echo "Output of each run is kept in /var/ccdc/selftest-<time>/."
+}
+
+typeset -r args_52=("$0" "$@")
+configure_printing__95_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+__length_29=("${args_52[@]}")
+if [ "$(( ${#__length_29[@]} > 1 ))" != 0 ]; then
+    if [ "$(( $([ "_${args_52[1]?"Index out of bounds (at src/modules/selftest.ab:27:17)"}" != "_-h" ]; echo $?) || $([ "_${args_52[1]?"Index out of bounds (at src/modules/selftest.ab:27:36)"}" != "_--help" ]; echo $?) ))" != 0 ]; then
+        print_help__128_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    fi
+    if [ "$(( $([ "_${args_52[1]?"Index out of bounds (at src/modules/selftest.ab:28:17)"}" == "_-v" ]; echo $?) && $([ "_${args_52[1]?"Index out of bounds (at src/modules/selftest.ab:28:37)"}" == "_--verbose" ]; echo $?) ))" != 0 ]; then
+        print_error__100_v0 "Unknown option: ${args_52[1]?"Index out of bounds (at src/modules/selftest.ab:29:48)"}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 1
+    fi
+fi
+require_root__85_v0 
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+[ -s "$(dirname "$0")/evict" ] && [ -s "$(dirname "$0")/info" ]
+__status=$?
+if [ "$(( __status != 0 ))" != 0 ]; then
+    require_modules__81_v0 __MODULE_REQUIRE_1[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi
+configure_printing__95_v0 "${__MODULE_NAME_0}" 0 1
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+timestamp__112_v0 
+ret_timestamp112_v0__37_38="${ret_timestamp112_v0}"
+state_dir__111_v0 "selftest-${ret_timestamp112_v0__37_38}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+dir_1047="${ret_state_dir111_v0}"
+command_30="$(d=$(cd "$(dirname "$0")" 2>/dev/null && pwd); [ -s "$d/evict" ] && [ -s "$d/info" ] && printf '%s/' "$d")"
+__status=$?
+beside_1048="${command_30}"
+modules_from_1049="$(if [ "$([ "_${beside_1048}" == "_" ]; echo $?)" != 0 ]; then echo "${beside_1048}"; else echo "${__MOD_DIR_20}"; fi)"
+os_summary__125_v0 
+ret_os_summary125_v0__41_32="${ret_os_summary125_v0}"
+print_banner__102_v0 "Selftest on ${ret_os_summary125_v0__41_32}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+runs_1061=("info" "discover" "harden --audit" "evict --audit" "ssh --audit" "fw --render" "check" "rebase" "hunt" "recon" "report" "mail --audit" "db --audit" "containers --audit" "integrity --audit")
+problems_1062=0
+for run_1063 in "${runs_1061[@]}"; do
+    command_34="$(printf '%s' "${run_1063}" | tr ' ' '_')"
+    __status=$?
+    name_1064="${command_34}"
+    out_1065="${dir_1047}/${name_1064}.out"
+    code_1066=0
+    r="${run_1063}"; m=${r%% *}; a=${r#"$m"}; CCDC_DRYRUN=1 timeout 600 bash -p "${modules_from_1049}$m" $a < /dev/null > "${out_1065}" 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    rc_1067="${__status}"
+        code_1066="${rc_1067}"
+    fi
+    command_35="$(grep -E "${__ERROR_RE_51}" "${out_1065}" 2>/dev/null | sort -u | head -5)"
+    __status=$?
+    found_1068="${command_35}"
+    if [ "$(( code_1066 == 124 ))" != 0 ]; then
+        print_warning__99_v0 "${run_1063}: TIMED OUT"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        problems_1062="$(( problems_1062 + 1 ))"
+    elif [ "$([ "_${found_1068}" == "_" ]; echo $?)" != 0 ]; then
+        print_error__100_v0 "${run_1063}: script errors (exit ${code_1066})"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        split_lines__5_v0 "${found_1068}"
+        ret_split_lines5_v0__57_29=("${ret_split_lines5_v0[@]}")
+        for line_1073 in "${ret_split_lines5_v0__57_29[@]}"; do
+            echo "      ${line_1073}"
+        done
+        problems_1062="$(( problems_1062 + 1 ))"
+    else
+        print_success__98_v0 "${run_1063}: ok (exit ${code_1066})"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+    fi
+done
+test -s /var/ccdc/fw/rules.nft && command -v nft > /dev/null
+__status=$?
+if [ "$(( __status == 0 ))" != 0 ]; then
+    nft -c -f /var/ccdc/fw/rules.nft > "${dir_1047}/nft.err" 2>&1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__100_v0 "nftables rules fail nft -c (see ${dir_1047}/nft.err)"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        problems_1062="$(( problems_1062 + 1 ))"
+    fi
+fi
+test -s /var/ccdc/fw/rules.sh
+__status=$?
+if [ "$(( __status == 0 ))" != 0 ]; then
+    sh -n /var/ccdc/fw/rules.sh
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__100_v0 "the iptables rule script has a syntax error"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        problems_1062="$(( problems_1062 + 1 ))"
+    fi
+fi
+if [ "$(( problems_1062 == 0 ))" != 0 ]; then
+    print_success__98_v0 "Selftest clean. Output: ${dir_1047}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+else
+    print_warning__99_v0 "${problems_1062} run(s) need a look. Output: ${dir_1047}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi
+note_change__114_v0 "${__MODULE_NAME_0}" "selftest: ${problems_1062} problem(s)"
+if [ "$(( problems_1062 > 0 ))" != 0 ]; then
+    exit 1
+fi

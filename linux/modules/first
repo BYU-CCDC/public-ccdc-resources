@@ -1,0 +1,1559 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# replace(source: Text, search: Text, replace: Text)
+replace__0_v0() {
+    local source_1579="${1}"
+    local search_1580="${2}"
+    local replace_1581="${3}"
+    local result_1582=""
+    left_comp=("${EXEC_SHELL_VERSION[@]}")
+    right_comp=(4 3)
+    local comp
+    comp="$(
+        # Compare if left array >= right array
+        len_comp="$( (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo "${#left_comp[@]}"|| echo "${#right_comp[@]}")"
+        for (( i=0; i<len_comp; i++ )); do
+            left="${left_comp[i]?"Index out of bounds (at unknown)"}"
+            right="${right_comp[i]?"Index out of bounds (at unknown)"}"
+            if (( "${left}" > "${right}" )); then
+                echo 1
+                exit
+            elif (( "${left}" < "${right}" )); then
+                echo 0
+                exit
+            fi
+        done
+        (( "${#left_comp[@]}" == "${#right_comp[@]}" || "${#left_comp[@]}" > "${#right_comp[@]}" )) && echo 1 || echo 0
+)"
+    if [ "$(( $([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?) || $(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp )) ))" != 0 ]; then
+        result_1582="${source_1579//"${search_1580}"/"${replace_1581}"}"
+        __status=$?
+    else
+        result_1582="${source_1579//"${search_1580}"/${replace_1581}}"
+        __status=$?
+    fi
+    ret_replace0_v0="${result_1582}"
+    return 0
+}
+
+__SED_VERSION_UNKNOWN_2=0
+__SED_VERSION_GNU_3=1
+__SED_VERSION_BUSYBOX_4=2
+# sed_version()
+sed_version__2_v0() {
+    re='Copyright.+Free Software Foundation'; [[ $(sed --version 2>/dev/null) =~ $re ]]
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        ret_sed_version2_v0="${__SED_VERSION_GNU_3}"
+        return 0
+    fi
+    re='BusyBox'; [[ $(sed --help 2>&1) =~ $re ]]
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        ret_sed_version2_v0="${__SED_VERSION_BUSYBOX_4}"
+        return 0
+    fi
+    ret_sed_version2_v0="${__SED_VERSION_UNKNOWN_2}"
+    return 0
+}
+
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_952="${1}"
+    local delimiter_953="${2}"
+    local result_954=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_953}" read -rd '' -A result_954 < <(printf %s "$text_952")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_953}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_954+=("$REPLY"); done < <(echo "$text_952")
+            __status=$?
+        else
+            IFS="${delimiter_953}" read -rd '' -a result_954 < <(printf %s "$text_952")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_953}" read -rd '' -a result_954 < <(printf %s "$text_952")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_954[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_971="${1}"
+    local result_972=""
+    result_972="${text_971#${text_971%%[![:space:]]*}}"
+    __status=$?
+    result_972="${result_972%${result_972##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_972}"
+    return 0
+}
+
+# lowercase(text: Text)
+lowercase__11_v0() {
+    local text_1031="${1}"
+    left_comp=("${EXEC_SHELL_VERSION[@]}")
+    right_comp=(4 3)
+    local comp
+    comp="$(
+        # Compare if left array < right array
+        len_comp="$( (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo "${#left_comp[@]}"|| echo "${#right_comp[@]}")"
+        for (( i=0; i<len_comp; i++ )); do
+            left="${left_comp[i]?"Index out of bounds (at unknown)"}"
+            right="${right_comp[i]?"Index out of bounds (at unknown)"}"
+            if (( "${left}" < "${right}" )); then
+                echo 1
+                exit
+            elif (( "${left}" > "${right}" )); then
+                echo 0
+                exit
+            fi
+        done
+        (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo 1 || echo 0
+)"
+    if [ "$(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp ))" != 0 ]; then
+        text_1031="$(printf '%s' "${text_1031}" | tr '[:upper:]' '[:lower:]')"
+        __status=$?
+    else
+        typeset -l text_1031
+            text_1031="${text_1031}"
+        __status=$?
+    fi
+    ret_lowercase11_v0="${text_1031}"
+    return 0
+}
+
+# parse_int(text: Text)
+parse_int__13_v0() {
+    local text_1586="${1}"
+    [ -n "${text_1586}" ] && [ "${text_1586}" -eq "${text_1586}" ] 2>/dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_parse_int13_v0=''
+        return "${__status}"
+    fi
+    ret_parse_int13_v0="${text_1586}"
+    return 0
+}
+
+# text_contains(source: Text, search: Text)
+text_contains__16_v0() {
+    local source_1589="${1}"
+    local search_1590="${2}"
+    [[ "${source_1589}" == *"${search_1590}"* ]]
+    __status=$?
+    ret_text_contains16_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# match_regex(source: Text, search: Text, extended: Bool)
+match_regex__19_v0() {
+    local source_1575="${1}"
+    local search_1576="${2}"
+    local extended_1577="${3}"
+    sed_version__2_v0 
+    local sed_version_1578="${ret_sed_version2_v0}"
+    replace__0_v0 "${search_1576}" "/" "\\/"
+    search_1576="${ret_replace0_v0}"
+    local output_1583=""
+    if [ "$(( $(( sed_version_1578 == __SED_VERSION_GNU_3 )) || $(( sed_version_1578 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+        replace__0_v0 "${search_1576}" "\\b" "\\\\b"
+        search_1576="${ret_replace0_v0}"
+    fi
+    if [ "${extended_1577}" != 0 ]; then
+        if [ "$(( sed_version_1578 == __SED_VERSION_GNU_3 ))" != 0 ]; then
+            replace__0_v0 "${search_1576}" "\\b" "\\b"
+            search_1576="${ret_replace0_v0}"
+            local command_3
+            command_3="$(sed -r -ne "/${search_1576}/p" <<<"${source_1575}")"
+            __status=$?
+            output_1583="${command_3}"
+        else
+            local command_4
+            command_4="$(sed -E -ne "/${search_1576}/p" <<<"${source_1575}")"
+            __status=$?
+            output_1583="${command_4}"
+        fi
+    else
+        if [ "$(( $(( sed_version_1578 == __SED_VERSION_GNU_3 )) || $(( sed_version_1578 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+            replace__0_v0 "${search_1576}" "\\|" "|"
+            search_1576="${ret_replace0_v0}"
+        fi
+        local command_5
+        command_5="$(sed -ne "/${search_1576}/p" <<<"${source_1575}")"
+        __status=$?
+        output_1583="${command_5}"
+    fi
+    if [ "$([ "_${output_1583}" == "_" ]; echo $?)" != 0 ]; then
+        ret_match_regex19_v0=1
+        return 0
+    fi
+    ret_match_regex19_v0=0
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_948="${1}"
+    local prefix_949="${2}"
+    [[ "${text_948}" == "${prefix_949}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__23_v0() {
+    local text_950="${1}"
+    local suffix_951="${2}"
+    [[ "${text_950}" == *"${suffix_951}" ]]
+    __status=$?
+    ret_ends_with23_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__24_v0() {
+    local text_977="${1}"
+    local index_978="${2}"
+    local length_979="${3}"
+    local result_980=""
+    if [ "$(( length_979 == 0 ))" != 0 ]; then
+        local __length_6="${text_977}"
+        length_979="$(( ${#__length_6} - index_978 ))"
+    fi
+    if [ "$(( length_979 <= 0 ))" != 0 ]; then
+        ret_slice24_v0="${result_980}"
+        return 0
+    fi
+    result_980="${text_977: ${index_978}: ${length_979}}"
+    __status=$?
+    ret_slice24_v0="${result_980}"
+    return 0
+}
+
+# fw_prompt(message: Text)
+fw_prompt__47_v0() {
+    local message_1030="${1}"
+    printf '%s\n' "${message_1030}"
+    local command_7
+    command_7="$(IFS= read -r answer && printf '%s' "$answer")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fw_prompt47_v0=''
+        return "${__status}"
+    fi
+    ret_fw_prompt47_v0="${command_7}"
+    return 0
+}
+
+# fw_yesno(message: Text, default_yes: Bool)
+fw_yesno__48_v0() {
+    local message_1028="${1}"
+    local default_yes_1029="${2}"
+    while :
+    do
+        fw_prompt__47_v0 "${message_1028}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fw_yesno48_v0=''
+            return "${__status}"
+        fi
+        local ret_fw_prompt47_v0__12_39="${ret_fw_prompt47_v0}"
+        trim__10_v0 "${ret_fw_prompt47_v0__12_39}"
+        local ret_trim10_v0__12_34="${ret_trim10_v0}"
+        lowercase__11_v0 "${ret_trim10_v0__12_34}"
+        local answer_1032="${ret_lowercase11_v0}"
+        if [ "$([ "_${answer_1032}" != "_" ]; echo $?)" != 0 ]; then
+            ret_fw_yesno48_v0="${default_yes_1029}"
+            return 0
+        fi
+        if [ "$(( $([ "_${answer_1032}" != "_y" ]; echo $?) || $([ "_${answer_1032}" != "_yes" ]; echo $?) ))" != 0 ]; then
+            ret_fw_yesno48_v0=1
+            return 0
+        fi
+        if [ "$(( $([ "_${answer_1032}" != "_n" ]; echo $?) || $([ "_${answer_1032}" != "_no" ]; echo $?) ))" != 0 ]; then
+            ret_fw_yesno48_v0=0
+            return 0
+        fi
+        echo "Please answer yes or no."
+    done
+}
+
+# fw_address(address: Text)
+fw_address__49_v0() {
+    local address_1574="${1}"
+    match_regex__19_v0 "${address_1574}" "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+(/[0-9]+)?\$" 1
+    local ret_match_regex19_v0__22_12="${ret_match_regex19_v0}"
+    if [ "$(( ! ret_match_regex19_v0__22_12 ))" != 0 ]; then
+        ret_fw_address49_v0=0
+        return 0
+    fi
+    split__4_v0 "${address_1574}" "/"
+    local parts_1584=("${ret_split4_v0[@]}")
+    split__4_v0 "${parts_1584[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:24:30)"}" "."
+    local ret_split4_v0__24_18=("${ret_split4_v0[@]}")
+    for octet_1585 in "${ret_split4_v0__24_18[@]}"; do
+        match_regex__19_v0 "${octet_1585}" "^(0|[1-9][0-9]{0,2})\$" 1
+        local ret_match_regex19_v0__25_16="${ret_match_regex19_v0}"
+        if [ "$(( ! ret_match_regex19_v0__25_16 ))" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+        parse_int__13_v0 "${octet_1585}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+        local value_1587="${ret_parse_int13_v0}"
+        if [ "$(( $(( value_1587 < 0 )) || $(( value_1587 > 255 )) ))" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+    done
+    local __length_10=("${parts_1584[@]}")
+    if [ "$(( ${#__length_10[@]} == 2 ))" != 0 ]; then
+        match_regex__19_v0 "${parts_1584[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:30:34)"}" "^(0|[1-9][0-9]?)\$" 1
+        local ret_match_regex19_v0__30_16="${ret_match_regex19_v0}"
+        if [ "$(( ! ret_match_regex19_v0__30_16 ))" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+        parse_int__13_v0 "${parts_1584[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:31:40)"}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+        local prefix_1588="${ret_parse_int13_v0}"
+        if [ "$(( $(( prefix_1588 < 0 )) || $(( prefix_1588 > 32 )) ))" != 0 ]; then
+            ret_fw_address49_v0=0
+            return 0
+        fi
+    fi
+    ret_fw_address49_v0=1
+    return 0
+}
+
+# dir_exists(path: Text)
+dir_exists__62_v0() {
+    local path_985="${1}"
+    [ -d "${path_985}" ]
+    __status=$?
+    ret_dir_exists62_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_exists(path: Text)
+file_exists__63_v0() {
+    local path_964="${1}"
+    [ -f "${path_964}" ]
+    __status=$?
+    ret_file_exists63_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_read(path: Text)
+file_read__64_v0() {
+    local path_965="${1}"
+    local command_11
+    command_11="$(< "${path_965}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_read64_v0=''
+        return "${__status}"
+    fi
+    ret_file_read64_v0="${command_11}"
+    return 0
+}
+
+# file_write(path: Text, content: Text)
+file_write__65_v0() {
+    local path_1007="${1}"
+    local content_1008="${2}"
+    local command_12
+    command_12="$(printf '%s
+' "${content_1008}" > "${path_1007}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_write65_v0=''
+        return "${__status}"
+    fi
+    ret_file_write65_v0="${command_12}"
+    return 0
+}
+
+# dir_create(path: Text)
+dir_create__68_v0() {
+    local path_984="${1}"
+    dir_exists__62_v0 "${path_984}"
+    local ret_dir_exists62_v0__87_12="${ret_dir_exists62_v0}"
+    if [ "$(( ! ret_dir_exists62_v0__87_12 ))" != 0 ]; then
+        mkdir -p "${path_984}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_dir_create68_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+__VERBOSITY_5=0
+__GITHUB_URL_6="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/linux/"
+__MOD_DIR_10="/usr/lib/ccdc/modules/"
+# log(message: Text, level: Int)
+log__86_v0() {
+    local message_961="${1}"
+    local level_962="${2}"
+    local log_levels_963=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_5 >= level_962 )) && $(( __VERBOSITY_5 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_963[${level_962}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_961}"
+    fi
+}
+
+# error(message: Text)
+error__87_v0() {
+    local message_956="${1}"
+    echo "[ERROR]: ""${message_956}"
+}
+
+# build_url(relative_path: Text)
+build_url__90_v0() {
+    local relative_path_988="${1}"
+    local base_989="${__GITHUB_URL_6}"
+    local __length_14="${base_989}"
+    while [ "$(( ${#__length_14} > 0 ))" != 0 ]; do
+        ends_with__23_v0 "${base_989}" "/"
+        local ret_ends_with23_v0__9_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__9_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_15="${base_989}"
+        slice__24_v0 "${base_989}" 0 "$(( ${#__length_15} - 1 ))"
+        base_989="${ret_slice24_v0}"
+    done
+    ret_build_url90_v0="${base_989}""/""${relative_path_988}"
+    return 0
+}
+
+# module_path_safe(mod_name: Text)
+module_path_safe__91_v0() {
+    local mod_name_947="${1}"
+    starts_with__22_v0 "${mod_name_947}" "/"
+    local ret_starts_with22_v0__17_26="${ret_starts_with22_v0}"
+    ends_with__23_v0 "${mod_name_947}" "/"
+    local ret_ends_with23_v0__17_56="${ret_ends_with23_v0}"
+    if [ "$(( $(( $([ "_${mod_name_947}" != "_" ]; echo $?) || ret_starts_with22_v0__17_26 )) || ret_ends_with23_v0__17_56 ))" != 0 ]; then
+        ret_module_path_safe91_v0=0
+        return 0
+    fi
+    split__4_v0 "${mod_name_947}" "/"
+    local ret_split4_v0__18_22=("${ret_split4_v0[@]}")
+    for component_955 in "${ret_split4_v0__18_22[@]}"; do
+        if [ "$(( $([ "_${component_955}" != "_." ]; echo $?) || $([ "_${component_955}" != "_.." ]; echo $?) ))" != 0 ]; then
+            ret_module_path_safe91_v0=0
+            return 0
+        fi
+    done
+    ret_module_path_safe91_v0=1
+    return 0
+}
+
+# require_module_path(mod_name: Text)
+require_module_path__92_v0() {
+    local mod_name_946="${1}"
+    module_path_safe__91_v0 "${mod_name_946}"
+    local ret_module_path_safe91_v0__25_12="${ret_module_path_safe91_v0}"
+    if [ "$(( ! ret_module_path_safe91_v0__25_12 ))" != 0 ]; then
+        error__87_v0 "MODULE: Expected a relative module name without . or .. path components"
+        ret_require_module_path92_v0=''
+        return 1
+    fi
+}
+
+# manifest_path()
+manifest_path__93_v0() {
+    local base_976="${__MOD_DIR_10}"
+    local __length_18="${base_976}"
+    while [ "$(( ${#__length_18} > 1 ))" != 0 ]; do
+        ends_with__23_v0 "${base_976}" "/"
+        local ret_ends_with23_v0__37_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__37_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_19="${base_976}"
+        slice__24_v0 "${base_976}" 0 "$(( ${#__length_19} - 1 ))"
+        base_976="${ret_slice24_v0}"
+    done
+    local command_20
+    command_20="$(dirname "${base_976}")"
+    __status=$?
+    ret_manifest_path93_v0="${command_20}""/SHA256SUMS"
+    return 0
+}
+
+# verify_module_hash(mod_name: Text, mod_code: Text)
+verify_module_hash__94_v0() {
+    local mod_name_974="${1}"
+    local mod_code_975="${2}"
+    manifest_path__93_v0 
+    local manifest_981="${ret_manifest_path93_v0}"
+    file_exists__63_v0 "${manifest_981}"
+    local ret_file_exists63_v0__46_12="${ret_file_exists63_v0}"
+    if [ "$(( ! ret_file_exists63_v0__46_12 ))" != 0 ]; then
+        ret_verify_module_hash94_v0=''
+        return 0
+    fi
+    local command_21
+    command_21="$(awk -v n="modules/${mod_name_974}" '$2 == n { print $1; exit }' "${manifest_981}")"
+    __status=$?
+    local expected_982="${command_21}"
+    if [ "$([ "_${expected_982}" != "_" ]; echo $?)" != 0 ]; then
+        error__87_v0 "VERIFY: ${mod_name_974} is not listed in ${manifest_981}; refusing an unpinned module"
+        ret_verify_module_hash94_v0=''
+        return 1
+    fi
+    local command_22
+    command_22="$(printf '%s
+' "${mod_code_975}" | sha256sum | cut -d' ' -f1)"
+    __status=$?
+    local actual_983="${command_22}"
+    if [ "$([ "_${actual_983}" == "_${expected_982}" ]; echo $?)" != 0 ]; then
+        error__87_v0 "VERIFY: ${mod_name_974} SHA-256 mismatch (expected ${expected_982}, got ${actual_983}); the download or cache was changed"
+        ret_verify_module_hash94_v0=''
+        return 1
+    fi
+    log__86_v0 "VERIFY: ${mod_name_974} matches ${manifest_981}" 1
+}
+
+# validate_module(mod_name: Text, mod_code: Text)
+validate_module__95_v0() {
+    local mod_name_969="${1}"
+    local mod_code_970="${2}"
+    require_module_path__92_v0 "${mod_name_969}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_module95_v0=''
+        return "${__status}"
+    fi
+    trim__10_v0 "${mod_code_970}"
+    local ret_trim10_v0__63_8="${ret_trim10_v0}"
+    if [ "$([ "_${ret_trim10_v0__63_8}" != "_" ]; echo $?)" != 0 ]; then
+        error__87_v0 "VALIDATE_MODULE: ${mod_name_969}: empty Bash script"
+        ret_validate_module95_v0=''
+        return 1
+    fi
+    printf '%s
+' "${mod_code_970}" | bash -n
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_973="${__status}"
+        error__87_v0 "VALIDATE_MODULE: ${mod_name_969}: invalid Bash syntax (exit ${code_973})"
+        ret_validate_module95_v0=''
+        return "${code_973}"
+    fi
+    log__86_v0 "VALIDATE_MODULE: ${mod_name_969}: nonempty Bash syntax valid" 2
+}
+
+# is_downloaded(mod_name: Text)
+is_downloaded__96_v0() {
+    local mod_name_959="${1}"
+    module_path_safe__91_v0 "${mod_name_959}"
+    local ret_module_path_safe91_v0__77_12="${ret_module_path_safe91_v0}"
+    if [ "$(( ! ret_module_path_safe91_v0__77_12 ))" != 0 ]; then
+        ret_is_downloaded96_v0=0
+        return 0
+    fi
+    local mod_path_960="${__MOD_DIR_10}""${mod_name_959}"
+    log__86_v0 "IS_DOWNLOADED: Resolved mod_name = ${mod_path_960}" 2
+    log__86_v0 "IS_DOWNLOADED: Checking if ${mod_path_960} is downloaded" 1
+    file_exists__63_v0 "${__MOD_DIR_10}""${mod_name_959}"
+    local ret_file_exists63_v0__81_8="${ret_file_exists63_v0}"
+    if [ "${ret_file_exists63_v0__81_8}" != 0 ]; then
+        log__86_v0 "IS_DOWNLOADED: ${mod_path_960} is downloaded" 1
+        ret_is_downloaded96_v0=1
+        return 0
+    else
+        log__86_v0 "IS_DOWNLOADED: ${mod_path_960} not downloaded" 1
+        ret_is_downloaded96_v0=0
+        return 0
+    fi
+}
+
+# download(mod_name: Text)
+download__97_v0() {
+    local mod_name_987="${1}"
+    require_module_path__92_v0 "${mod_name_987}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_download97_v0=''
+        return "${__status}"
+    fi
+    build_url__90_v0 "modules/""${mod_name_987}"
+    local url_990="${ret_build_url90_v0}"
+    local destination_991="${__MOD_DIR_10}""${mod_name_987}"
+    log__86_v0 "DOWNLOAD: Downloading ${mod_name_987}" 0
+    log__86_v0 "DOWNLOAD: URL = ${url_990}; destination = ${destination_991}" 2
+    local mod_code_992=""
+    local download_status_993=0
+    local has_curl_994=1
+    command -v curl > /dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        has_curl_994=0
+    fi
+    if [ "${has_curl_994}" != 0 ]; then
+        local command_23
+        command_23="$(curl --fail --location --silent --show-error "${url_990}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_995="${__status}"
+            download_status_993="${code_995}"
+        fi
+        mod_code_992="${command_23}"
+    else
+        local has_wget_996=1
+        command -v wget > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            has_wget_996=0
+        fi
+        if [ "$(( ! has_wget_996 ))" != 0 ]; then
+            error__87_v0 "DOWNLOAD: ${mod_name_987}: no curl or wget; URL = ${url_990}; destination = ${destination_991}; exit 1"
+            ret_download97_v0=''
+            return 1
+        fi
+        local command_24
+        command_24="$(wget --no-verbose --output-document=- "${url_990}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_997="${__status}"
+            download_status_993="${code_997}"
+        fi
+        mod_code_992="${command_24}"
+    fi
+    if [ "$(( download_status_993 != 0 ))" != 0 ]; then
+        error__87_v0 "DOWNLOAD: ${mod_name_987}: failed; URL = ${url_990}; destination = ${destination_991}; exit ${download_status_993}"
+        ret_download97_v0=''
+        return "${download_status_993}"
+    fi
+    validate_module__95_v0 "${mod_name_987}" "${mod_code_992}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_998="${__status}"
+        error__87_v0 "DOWNLOAD: ${mod_name_987}: invalid response; URL = ${url_990}; destination = ${destination_991}; exit ${code_998}"
+        ret_download97_v0=''
+        return "${code_998}"
+    fi
+    verify_module_hash__94_v0 "${mod_name_987}" "${mod_code_992}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_999="${__status}"
+        error__87_v0 "DOWNLOAD: ${mod_name_987}: hash check failed; URL = ${url_990}; destination = ${destination_991}; exit ${code_999}"
+        ret_download97_v0=''
+        return "${code_999}"
+    fi
+    log__86_v0 "DOWNLOAD: Downloaded and validated ${mod_name_987}" 1
+    ret_download97_v0="${mod_code_992}"
+    return 0
+}
+
+# write_dep(mod_name: Text, dep_code: Text)
+write_dep__98_v0() {
+    local mod_name_1001="${1}"
+    local dep_code_1002="${2}"
+    require_module_path__92_v0 "${mod_name_1001}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_write_dep98_v0=''
+        return "${__status}"
+    fi
+    local dep_path_1003="${__MOD_DIR_10}""${mod_name_1001}"
+    log__86_v0 "WRITE_DEP: Resolved dep_path = ${dep_path_1003}" 2
+    log__86_v0 "WRITE_DEP: Writing ${dep_path_1003}" 0
+    local command_25
+    command_25="$(mktemp "${dep_path_1003}.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1004="${__status}"
+        error__87_v0 "WRITE_DEP: Failed to create temporary file for ${dep_path_1003} (exit ${code_1004})"
+        ret_write_dep98_v0=''
+        return "${code_1004}"
+    fi
+    local temp_path_1005="${command_25}"
+    local write_status_1006=0
+    file_write__65_v0 "${temp_path_1005}" "${dep_code_1002}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1009="${__status}"
+        write_status_1006="${code_1009}"
+    fi
+    if [ "$(( write_status_1006 == 0 ))" != 0 ]; then
+        test ! -d "${dep_path_1003}" && chmod 644 "${temp_path_1005}" && mv -f -- "${temp_path_1005}" "${dep_path_1003}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1010="${__status}"
+            write_status_1006="${code_1010}"
+        fi
+    fi
+    if [ "$(( write_status_1006 != 0 ))" != 0 ]; then
+        rm -f -- "${temp_path_1005}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_write_dep98_v0=''
+            return "${__status}"
+        fi
+        error__87_v0 "WRITE_DEP: Failed to save ${dep_path_1003} (exit ${write_status_1006}); existing cache unchanged"
+        ret_write_dep98_v0=''
+        return "${write_status_1006}"
+    fi
+    log__86_v0 "WRITE_DEP: Saved ${dep_path_1003}" 1
+}
+
+# make_ccdc_dir()
+make_ccdc_dir__99_v0() {
+    log__86_v0 "MAKE_CCDC_DIR: Creating ${__MOD_DIR_10}" 0
+    dir_create__68_v0 "${__MOD_DIR_10}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_986="${__status}"
+        error__87_v0 "MAKE_CCDC_DIR: Failed to create ${__MOD_DIR_10} (exit ${code_986})"
+        ret_make_ccdc_dir99_v0=''
+        return "${code_986}"
+    fi
+    log__86_v0 "MAKE_CCDC_DIR: Directory ready" 1
+}
+
+# ensure_module(mod_name: Text)
+ensure_module__100_v0() {
+    local mod_name_957="${1}"
+    local mod_path_958="${__MOD_DIR_10}""${mod_name_957}"
+    is_downloaded__96_v0 "${mod_name_957}"
+    local ret_is_downloaded96_v0__173_8="${ret_is_downloaded96_v0}"
+    if [ "${ret_is_downloaded96_v0__173_8}" != 0 ]; then
+        file_read__64_v0 "${__MOD_DIR_10}""${mod_name_957}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_966="${__status}"
+            error__87_v0 "CACHE: Cannot read ${mod_path_958} (exit ${code_966})"
+            ret_ensure_module100_v0=''
+            return "${code_966}"
+        fi
+        local cached_code_967="${ret_file_read64_v0}"
+        local valid_968=1
+        validate_module__95_v0 "${mod_name_957}" "${cached_code_967}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            valid_968=0
+        fi
+        if [ "${valid_968}" != 0 ]; then
+            verify_module_hash__94_v0 "${mod_name_957}" "${cached_code_967}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                valid_968=0
+            fi
+        fi
+        if [ "${valid_968}" != 0 ]; then
+            log__86_v0 "CACHE: Keeping validated ${mod_name_957}" 1
+            ret_ensure_module100_v0=''
+            return 0
+        fi
+        log__86_v0 "CACHE: Replacing invalid ${mod_path_958}" 0
+    fi
+    make_ccdc_dir__99_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module100_v0=''
+        return "${__status}"
+    fi
+    download__97_v0 "${mod_name_957}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module100_v0=''
+        return "${__status}"
+    fi
+    local mod_code_1000="${ret_download97_v0}"
+    write_dep__98_v0 "${mod_name_957}" "${mod_code_1000}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module100_v0=''
+        return "${__status}"
+    fi
+}
+
+# import_module(module_name: Text)
+import_module__101_v0() {
+    local module_name_945="${1}"
+    require_module_path__92_v0 "${module_name_945}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module101_v0=''
+        return "${__status}"
+    fi
+    ensure_module__100_v0 "${module_name_945}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module101_v0=''
+        return "${__status}"
+    fi
+}
+
+# require_modules(module_names: [Text])
+require_modules__102_v0() {
+    local module_names_940=("${!1}")
+    local prepared_941=()
+    for module_name_942 in "${module_names_940[@]}"; do
+        local ready_943=0
+        for name_944 in "${prepared_941[@]}"; do
+            if [ "$([ "_${name_944}" != "_${module_name_942}" ]; echo $?)" != 0 ]; then
+                ready_943=1
+            fi
+        done
+        if [ "$(( ! ready_943 ))" != 0 ]; then
+            import_module__101_v0 "${module_name_942}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_require_modules102_v0=''
+                return "${__status}"
+            fi
+            prepared_941+=("${module_name_942}")
+        fi
+    done
+}
+
+# run_module(module_name: Text, module_args: [Text])
+run_module__103_v0() {
+    local module_name_1552="${1}"
+    local module_args_1553=("${!2}")
+    import_module__101_v0 "${module_name_1552}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_run_module103_v0=''
+        return "${__status}"
+    fi
+    local mod_path_1554="${__MOD_DIR_10}""${module_name_1552}"
+    log__86_v0 "RUN_MODULE: Executing ${mod_path_1554}" 0
+    local __length_32=("${module_args_1553[@]}")
+    local argument_count_1555="${#__length_32[@]}"
+    log__86_v0 "RUN_MODULE: Forwarding ${argument_count_1555} arguments" 2
+    bash -p -- "${mod_path_1554}" "${module_args_1553[@]}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1556="${__status}"
+        error__87_v0 "RUN_MODULE: ${module_name_1552} failed (exit ${code_1556})"
+        ret_run_module103_v0=''
+        return "${code_1556}"
+    fi
+}
+
+# run_module(module_name: Text, module_args: [])
+run_module__103_v1() {
+    local module_name_1561="${1}"
+    local module_args_1562=("${!2}")
+    import_module__101_v0 "${module_name_1561}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_run_module103_v1=''
+        return "${__status}"
+    fi
+    local mod_path_1563="${__MOD_DIR_10}""${module_name_1561}"
+    log__86_v0 "RUN_MODULE: Executing ${mod_path_1563}" 0
+    local __length_33=("${module_args_1562[@]}")
+    local argument_count_1564="${#__length_33[@]}"
+    log__86_v0 "RUN_MODULE: Forwarding ${argument_count_1564} arguments" 2
+    bash -p -- "${mod_path_1563}" "${module_args_1562[@]}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1565="${__status}"
+        error__87_v0 "RUN_MODULE: ${module_name_1561} failed (exit ${code_1565})"
+        ret_run_module103_v1=''
+        return "${code_1565}"
+    fi
+}
+
+__LOG_ROOT_15="/var/ccdc"
+printing_module_16=""
+printing_verbose_17=0
+printing_log_to_file_18=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__107_v0() {
+    local module_name_30="${1}"
+    local verbose_31="${2}"
+    local log_to_file_32="${3}"
+    local module_pattern_33="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_30}" =~ ${module_pattern_33} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_30}"
+        ret_configure_printing107_v0=''
+        return 1
+    fi
+    printing_module_16="${module_name_30}"
+    printing_verbose_17="${verbose_31}"
+    printing_log_to_file_18="${log_to_file_32}"
+}
+
+# print(message: Text, kind: Text)
+print__108_v0() {
+    local message_55="${1}"
+    local kind_56="${2}"
+    if [ "$([ "_${printing_module_16}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print108_v0=''
+        return 1
+    fi
+    local color_57="36"
+    if [ "$(( $([ "_${kind_56}" != "_INFO" ]; echo $?) || $([ "_${kind_56}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_56}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_57="32"
+    elif [ "$([ "_${kind_56}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_57="33"
+    elif [ "$([ "_${kind_56}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_57="31"
+    elif [ "$(( $([ "_${kind_56}" != "_HEADER" ]; echo $?) || $([ "_${kind_56}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_57="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_56}"
+        ret_print108_v0=''
+        return 1
+    fi
+    local path_58="${__LOG_ROOT_15}""/""${printing_module_16}"".log"
+    local show_59
+    show_59="$(( $([ "_${kind_56}" == "_VERBOSE" ]; echo $?) || printing_verbose_17 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_55}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_59}" = 1 ]; then
+                if [ "${kind_56}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_57}" "${kind_56}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_56}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_18}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_15}" &&
+        (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+        mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+        test ! -L "${path_58}" && (test ! -e "${path_58}" || test -f "${path_58}") &&
+        touch "${path_58}" && chmod 600 "${path_58}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_56}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_58}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_56}" "$ccdc_print_line" >> "${path_58}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_60="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_58}"
+        ret_print108_v0=''
+        return "${code_60}"
+    fi
+}
+
+# print_info(message: Text)
+print_info__109_v0() {
+    local message_1020="${1}"
+    print__108_v0 "${message_1020}" "INFO"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_info109_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_success(message: Text)
+print_success__110_v0() {
+    local message_1601="${1}"
+    print__108_v0 "${message_1601}" "SUCCESS"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_success110_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_warning(message: Text)
+print_warning__111_v0() {
+    local message_1568="${1}"
+    print__108_v0 "${message_1568}" "WARNING"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_warning111_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__114_v0() {
+    local message_54="${1}"
+    print__108_v0 "${message_54}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner114_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_header(message: Text)
+print_header__115_v0() {
+    local message_1039="${1}"
+    print__108_v0 "${message_1039}" "HEADER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_header115_v0=''
+        return "${__status}"
+    fi
+}
+
+__CHANGES_LOG_20="/var/ccdc/changes.log"
+# state_dir(sub: Text)
+state_dir__122_v0() {
+    local sub_1014="${1}"
+    local path_1015="${__LOG_ROOT_15}"
+    if [ "$([ "_${sub_1014}" == "_" ]; echo $?)" != 0 ]; then
+        path_1015="${__LOG_ROOT_15}""/""${sub_1014}"
+    fi
+    umask 077
+      test ! -L "${__LOG_ROOT_15}" && (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+      mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+      test ! -L "${path_1015}" && mkdir -p -- "${path_1015}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1016="${__status}"
+        echo "[ERROR] Cannot prepare state directory ${path_1015}"
+        ret_state_dir122_v0=''
+        return "${code_1016}"
+    fi
+    ret_state_dir122_v0="${path_1015}"
+    return 0
+}
+
+# note_change(module_name: Text, message: Text)
+note_change__125_v0() {
+    local module_name_1598="${1}"
+    local message_1599="${2}"
+    state_dir__122_v0 ""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_note_change125_v0=''
+        return 0
+    fi
+    printf '%s %s: %s
+' "$(date '+%F %T')" "${module_name_1598}" "$(printf '%s' "${message_1599}" | tr '
+' '  ')" >> "${__CHANGES_LOG_20}"
+    __status=$?
+}
+
+__MODULE_NAME_0="first"
+__MODULE_REQUIRE_1=("zulu" "discover" "evict" "stash" "ssh" "fw" "fastfw" "logging" "splunk" "harden" "recon" "rebase" "check")
+__DONE_FILE_23="/var/ccdc/first.done"
+__STEPS_24=("passwords" "discover" "evict" "stash" "ssh" "firewall" "splunk" "harden" "finish")
+# print_help()
+print_help__133_v0() {
+    print_banner__114_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help133_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc first"
+    echo "Guided first run, one step at a time:"
+    echo "   1 passwords  zulu -i: root, ccdcuser1/2, then seed passwords for every other login user"
+    echo "   2 discover   read-only: web apps, their files and database, every service role"
+    echo "   3 evict      planted SSH keys, extra admins, fake services, cron, PAM hooks (plan, then apply)"
+    echo "   4 stash      disguised, backdated backup of /etc, app files, service data and databases"
+    echo "   5 ssh        no root login, 3 tries, no tunnels, password logins kept for the scorer"
+    echo "   6 firewall   fw --learn (works with firewalld/ufw) or the team's fastfw"
+    echo "   7 splunk     Splunk forwarder (asks for the indexer address), AuditD and Snoopy"
+    echo "   8 harden     audit every service role and offer fixes"
+    echo "   9 finish     recon snapshot, baseline for hunt/watch, health check"
+    echo "Progress is saved in ${__DONE_FILE_23}; rerunning offers to resume."
+}
+
+# run_step(module_name: Text, module_args: [Text])
+run_step__134_v0() {
+    local module_name_1550="${1}"
+    local module_args_1551=("${!2}")
+    echo "Running ${module_name_1550}."
+    run_module__103_v0 "${module_name_1550}" module_args_1551[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1557="${__status}"
+        if [ "$(( code_1557 == 130 ))" != 0 ]; then
+            ret_run_step134_v0=''
+            return "${code_1557}"
+        fi
+        if [ "$(( $([ "_${module_name_1550}" != "_ssh" ]; echo $?) && $(( code_1557 == 3 )) ))" != 0 ]; then
+            echo "Your old SSH settings are back, so nothing is locked. Run it again later: ccdc ssh --harden --keep-passwords"
+        fi
+        if [ "$(( $([ "_${module_name_1550}" != "_evict" ]; echo $?) || $([ "_${module_name_1550}" != "_harden" ]; echo $?) ))" != 0 ]; then
+            echo "To put back what it did change: ccdc ${module_name_1550} --restore"
+        fi
+        fw_yesno__48_v0 "Module failed (exit ${code_1557}). Skip and continue? [y/N]" 0
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_step134_v0=''
+            return "${code_1557}"
+        fi
+        local skip_1558="${ret_fw_yesno48_v0}"
+        if [ "$(( ! skip_1558 ))" != 0 ]; then
+            ret_run_step134_v0=''
+            return "${code_1557}"
+        fi
+        echo "Skipped ${module_name_1550} after failure (exit ${code_1557})."
+        ret_run_step134_v0=0
+        return 0
+    fi
+    ret_run_step134_v0=1
+    return 0
+}
+
+# run_step(module_name: Text, module_args: [])
+run_step__134_v1() {
+    local module_name_1559="${1}"
+    local module_args_1560=("${!2}")
+    echo "Running ${module_name_1559}."
+    run_module__103_v1 "${module_name_1559}" module_args_1560[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1566="${__status}"
+        if [ "$(( code_1566 == 130 ))" != 0 ]; then
+            ret_run_step134_v1=''
+            return "${code_1566}"
+        fi
+        if [ "$(( $([ "_${module_name_1559}" != "_ssh" ]; echo $?) && $(( code_1566 == 3 )) ))" != 0 ]; then
+            echo "Your old SSH settings are back, so nothing is locked. Run it again later: ccdc ssh --harden --keep-passwords"
+        fi
+        if [ "$(( $([ "_${module_name_1559}" != "_evict" ]; echo $?) || $([ "_${module_name_1559}" != "_harden" ]; echo $?) ))" != 0 ]; then
+            echo "To put back what it did change: ccdc ${module_name_1559} --restore"
+        fi
+        fw_yesno__48_v0 "Module failed (exit ${code_1566}). Skip and continue? [y/N]" 0
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_step134_v1=''
+            return "${code_1566}"
+        fi
+        local skip_1567="${ret_fw_yesno48_v0}"
+        if [ "$(( ! skip_1567 ))" != 0 ]; then
+            ret_run_step134_v1=''
+            return "${code_1566}"
+        fi
+        echo "Skipped ${module_name_1559} after failure (exit ${code_1566})."
+        ret_run_step134_v1=0
+        return 0
+    fi
+    ret_run_step134_v1=1
+    return 0
+}
+
+# splunk_address()
+splunk_address__135_v0() {
+    while :
+    do
+        fw_prompt__47_v0 "Splunk indexer IPv4 address:"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1571="${__status}"
+            if [ "$(( code_1571 == 130 ))" != 0 ]; then
+                ret_splunk_address135_v0=''
+                return "${code_1571}"
+            fi
+            echo "Aborted: no Splunk address was provided (EOF)."
+            ret_splunk_address135_v0=''
+            return 1
+        fi
+        local input_1572="${ret_fw_prompt47_v0}"
+        trim__10_v0 "${input_1572}"
+        local address_1573="${ret_trim10_v0}"
+        fw_address__49_v0 "${address_1573}"
+        local ret_fw_address49_v0__60_12="${ret_fw_address49_v0}"
+        text_contains__16_v0 "${address_1573}" "/"
+        local ret_text_contains16_v0__60_40="${ret_text_contains16_v0}"
+        if [ "$(( ret_fw_address49_v0__60_12 && $(( ! ret_text_contains16_v0__60_40 )) ))" != 0 ]; then
+            ret_splunk_address135_v0="${address_1573}"
+            return 0
+        fi
+        echo "Enter one IPv4 address with decimal octets 0-255, without leading zeros or a subnet prefix."
+    done
+    ret_splunk_address135_v0=""
+    return 0
+}
+
+# step_done(step: Text)
+step_done__136_v0() {
+    local step_1037="${1}"
+    grep -qx -- "${step_1037}" "${__DONE_FILE_23}" 2>/dev/null
+    __status=$?
+    ret_step_done136_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# mark_done(step: Text)
+mark_done__137_v0() {
+    local step_1597="${1}"
+    printf '%s
+' "${step_1597}" >> "${__DONE_FILE_23}"
+    __status=$?
+    note_change__125_v0 "${__MODULE_NAME_0}" "step done: ${step_1597}"
+}
+
+# firewall_step()
+firewall_step__138_v0() {
+    print_info__109_v0 "Firewall choice:"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_firewall_step138_v0=''
+        return "${__status}"
+    fi
+    echo "  1) fw --learn  inbound lock + outbound learn; works alongside firewalld/ufw, nft or iptables, Alpine (recommended)"
+    echo "  2) fastfw      the team's interactive iptables firewall (turns off firewalld/ufw)"
+    echo "  s) skip"
+    local answer_1569=""
+    IFS= read -r -p "Choose [1]: " answer_1569
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        printf '%s\n' ""
+        ret_firewall_step138_v0=''
+        return 1
+    fi
+    trim__10_v0 "${answer_1569}"
+    local ret_trim10_v0__88_24="${ret_trim10_v0}"
+    lowercase__11_v0 "${ret_trim10_v0__88_24}"
+    answer_1569="${ret_lowercase11_v0}"
+    if [ "$(( $([ "_${answer_1569}" != "_" ]; echo $?) || $([ "_${answer_1569}" != "_1" ]; echo $?) ))" != 0 ]; then
+        local array_36=("--learn")
+        run_step__134_v0 "fw" array_36[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_firewall_step138_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${answer_1569}" != "_2" ]; echo $?)" != 0 ]; then
+        local array_37=()
+        run_step__134_v1 "fastfw" array_37[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_firewall_step138_v0=''
+            return "${__status}"
+        fi
+    else
+        print_info__109_v0 "Firewall skipped."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_firewall_step138_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# ssh_step()
+ssh_step__139_v0() {
+    command -v sshd >/dev/null 2>&1 || [ -x /usr/sbin/sshd ]
+    __status=$?
+    if [ "$(( __status != 0 ))" != 0 ]; then
+        print_warning__111_v0 "No OpenSSH server here (Dropbear or none), so there is nothing for ccdc ssh to harden."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_ssh_step139_v0=''
+            return "${__status}"
+        fi
+        ret_ssh_step139_v0=''
+        return 0
+    fi
+    print_info__109_v0 "It asks you to log in again from a NEW terminal within 2 minutes. If you can't, it undoes itself."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ssh_step139_v0=''
+        return "${__status}"
+    fi
+    local array_38=("--harden" "--keep-passwords")
+    run_step__134_v0 "ssh" array_38[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ssh_step139_v0=''
+        return "${__status}"
+    fi
+}
+
+# splunk_step()
+splunk_step__140_v0() {
+    local installed_1570=0
+    fw_yesno__48_v0 "Run the Splunk installer now? (Y/n)" 1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_splunk_step140_v0=''
+        return "${__status}"
+    fi
+    local ret_fw_yesno48_v0__112_8="${ret_fw_yesno48_v0}"
+    if [ "${ret_fw_yesno48_v0__112_8}" != 0 ]; then
+        splunk_address__135_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_splunk_step140_v0=''
+            return "${__status}"
+        fi
+        local ip_1591="${ret_splunk_address135_v0}"
+        local array_39=("-f" "${ip_1591}")
+        run_step__134_v0 "splunk" array_39[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_splunk_step140_v0=''
+            return "${__status}"
+        fi
+        installed_1570="${ret_run_step134_v0}"
+    fi
+    if [ "$(( ! installed_1570 ))" != 0 ]; then
+        local array_40=()
+        run_step__134_v1 "logging" array_40[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_splunk_step140_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# run_named(step: Text)
+run_named__141_v0() {
+    local step_1549="${1}"
+    if [ "$([ "_${step_1549}" != "_passwords" ]; echo $?)" != 0 ]; then
+        local array_41=("-i")
+        run_step__134_v0 "zulu" array_41[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_discover" ]; echo $?)" != 0 ]; then
+        local array_42=()
+        run_step__134_v1 "discover" array_42[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_evict" ]; echo $?)" != 0 ]; then
+        local array_43=("--harden")
+        run_step__134_v0 "evict" array_43[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_stash" ]; echo $?)" != 0 ]; then
+        local array_44=("--save")
+        run_step__134_v0 "stash" array_44[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_ssh" ]; echo $?)" != 0 ]; then
+        ssh_step__139_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_firewall" ]; echo $?)" != 0 ]; then
+        firewall_step__138_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_splunk" ]; echo $?)" != 0 ]; then
+        splunk_step__140_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_harden" ]; echo $?)" != 0 ]; then
+        local array_45=("--harden")
+        run_step__134_v0 "harden" array_45[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    elif [ "$([ "_${step_1549}" != "_finish" ]; echo $?)" != 0 ]; then
+        local array_46=()
+        run_step__134_v1 "recon" array_46[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+        local array_47=()
+        run_step__134_v1 "rebase" array_47[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+        local array_48=()
+        run_step__134_v1 "check" array_48[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_run_named141_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+typeset -r args_25=("$0" "$@")
+configure_printing__107_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+__length_50=("${args_25[@]}")
+if [ "$(( ${#__length_50[@]} > 1 ))" != 0 ]; then
+    if [ "$(( $([ "_${args_25[1]?"Index out of bounds (at src/modules/first.ab:140:17)"}" != "_-h" ]; echo $?) || $([ "_${args_25[1]?"Index out of bounds (at src/modules/first.ab:140:36)"}" != "_--help" ]; echo $?) ))" != 0 ]; then
+        print_help__133_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    fi
+    echo "Usage: ccdc first"
+    exit 1
+fi
+command_51="$(id -u)"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+uid_61="${command_51}"
+if [ "$([ "_${uid_61}" == "_0" ]; echo $?)" != 0 ]; then
+    echo "Please run with sudo or as root."
+    exit 1
+fi
+require_modules__102_v0 __MODULE_REQUIRE_1[@]
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+configure_printing__107_v0 "${__MODULE_NAME_0}" 0 1
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+state_dir__122_v0 ""
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+__length_52=("${__STEPS_24[@]}")
+print_banner__114_v0 "First run: ${#__length_52[@]} steps"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+echo "Each step shows what it does, then asks before changing anything."
+resume_1017=0
+test -s "${__DONE_FILE_23}"
+__status=$?
+if [ "$(( __status == 0 ))" != 0 ]; then
+    command_53="$(tr '
+' ' ' < "${__DONE_FILE_23}")"
+    __status=$?
+    finished_1018="${command_53}"
+    print_info__109_v0 "Already done: ${finished_1018}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    fw_yesno__48_v0 "Resume and skip the finished steps? (Y/n)" 1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    resume_1017="${ret_fw_yesno48_v0}"
+    if [ "$(( ! resume_1017 ))" != 0 ]; then
+        : > "${__DONE_FILE_23}"
+        __status=$?
+    fi
+fi
+i_1034=0;
+for step_1033 in "${__STEPS_24[@]}"; do
+    n_1035="$(( i_1034 + 1 ))"
+    step_done__136_v0 "${step_1033}"
+    ret_step_done136_v0__165_23="${ret_step_done136_v0}"
+    if [ "$(( resume_1017 && ret_step_done136_v0__165_23 ))" != 0 ]; then
+        __length_56=("${__STEPS_24[@]}")
+        print_info__109_v0 "Step ${n_1035}/${#__length_56[@]} ${step_1033}: already done, skipping."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+    else
+        __length_57=("${__STEPS_24[@]}")
+        print_header__115_v0 "Step ${n_1035}/${#__length_57[@]}: ${step_1033}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        run_named__141_v0 "${step_1033}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        mark_done__137_v0 "${step_1033}"
+    fi
+    (( i_1034++ )) || true
+done
+print_success__110_v0 "Initial hardening workflow finished; skipped steps were not completed."
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+echo "Next: ccdc hunt every 15-20 minutes, ccdc watch in a second window, ccdc fw --lock once the box has been learned for a while."

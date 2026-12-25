@@ -1,0 +1,1615 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_958="${1}"
+    local delimiter_959="${2}"
+    local result_960=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_959}" read -rd '' -A result_960 < <(printf %s "$text_958")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_959}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_960+=("$REPLY"); done < <(echo "$text_958")
+            __status=$?
+        else
+            IFS="${delimiter_959}" read -rd '' -a result_960 < <(printf %s "$text_958")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_959}" read -rd '' -a result_960 < <(printf %s "$text_958")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_960[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_977="${1}"
+    local result_978=""
+    result_978="${text_977#${text_977%%[![:space:]]*}}"
+    __status=$?
+    result_978="${result_978%${result_978##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_978}"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_954="${1}"
+    local prefix_955="${2}"
+    [[ "${text_954}" == "${prefix_955}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__23_v0() {
+    local text_956="${1}"
+    local suffix_957="${2}"
+    [[ "${text_956}" == *"${suffix_957}" ]]
+    __status=$?
+    ret_ends_with23_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__24_v0() {
+    local text_983="${1}"
+    local index_984="${2}"
+    local length_985="${3}"
+    local result_986=""
+    if [ "$(( length_985 == 0 ))" != 0 ]; then
+        local __length_1="${text_983}"
+        length_985="$(( ${#__length_1} - index_984 ))"
+    fi
+    if [ "$(( length_985 <= 0 ))" != 0 ]; then
+        ret_slice24_v0="${result_986}"
+        return 0
+    fi
+    result_986="${text_983: ${index_984}: ${length_985}}"
+    __status=$?
+    ret_slice24_v0="${result_986}"
+    return 0
+}
+
+# dir_exists(path: Text)
+dir_exists__40_v0() {
+    local path_991="${1}"
+    [ -d "${path_991}" ]
+    __status=$?
+    ret_dir_exists40_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_exists(path: Text)
+file_exists__41_v0() {
+    local path_970="${1}"
+    [ -f "${path_970}" ]
+    __status=$?
+    ret_file_exists41_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_read(path: Text)
+file_read__42_v0() {
+    local path_971="${1}"
+    local command_2
+    command_2="$(< "${path_971}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_read42_v0=''
+        return "${__status}"
+    fi
+    ret_file_read42_v0="${command_2}"
+    return 0
+}
+
+# file_write(path: Text, content: Text)
+file_write__43_v0() {
+    local path_1013="${1}"
+    local content_1014="${2}"
+    local command_3
+    command_3="$(printf '%s
+' "${content_1014}" > "${path_1013}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_write43_v0=''
+        return "${__status}"
+    fi
+    ret_file_write43_v0="${command_3}"
+    return 0
+}
+
+# dir_create(path: Text)
+dir_create__46_v0() {
+    local path_990="${1}"
+    dir_exists__40_v0 "${path_990}"
+    local ret_dir_exists40_v0__87_12="${ret_dir_exists40_v0}"
+    if [ "$(( ! ret_dir_exists40_v0__87_12 ))" != 0 ]; then
+        mkdir -p "${path_990}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_dir_create46_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+__VERBOSITY_5=0
+__GITHUB_URL_6="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/linux/"
+__MOD_DIR_10="/usr/lib/ccdc/modules/"
+# log(message: Text, level: Int)
+log__64_v0() {
+    local message_967="${1}"
+    local level_968="${2}"
+    local log_levels_969=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_5 >= level_968 )) && $(( __VERBOSITY_5 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_969[${level_968}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_967}"
+    fi
+}
+
+# error(message: Text)
+error__65_v0() {
+    local message_962="${1}"
+    echo "[ERROR]: ""${message_962}"
+}
+
+# build_url(relative_path: Text)
+build_url__68_v0() {
+    local relative_path_994="${1}"
+    local base_995="${__GITHUB_URL_6}"
+    local __length_5="${base_995}"
+    while [ "$(( ${#__length_5} > 0 ))" != 0 ]; do
+        ends_with__23_v0 "${base_995}" "/"
+        local ret_ends_with23_v0__9_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__9_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_6="${base_995}"
+        slice__24_v0 "${base_995}" 0 "$(( ${#__length_6} - 1 ))"
+        base_995="${ret_slice24_v0}"
+    done
+    ret_build_url68_v0="${base_995}""/""${relative_path_994}"
+    return 0
+}
+
+# module_path_safe(mod_name: Text)
+module_path_safe__69_v0() {
+    local mod_name_953="${1}"
+    starts_with__22_v0 "${mod_name_953}" "/"
+    local ret_starts_with22_v0__17_26="${ret_starts_with22_v0}"
+    ends_with__23_v0 "${mod_name_953}" "/"
+    local ret_ends_with23_v0__17_56="${ret_ends_with23_v0}"
+    if [ "$(( $(( $([ "_${mod_name_953}" != "_" ]; echo $?) || ret_starts_with22_v0__17_26 )) || ret_ends_with23_v0__17_56 ))" != 0 ]; then
+        ret_module_path_safe69_v0=0
+        return 0
+    fi
+    split__4_v0 "${mod_name_953}" "/"
+    local ret_split4_v0__18_22=("${ret_split4_v0[@]}")
+    for component_961 in "${ret_split4_v0__18_22[@]}"; do
+        if [ "$(( $([ "_${component_961}" != "_." ]; echo $?) || $([ "_${component_961}" != "_.." ]; echo $?) ))" != 0 ]; then
+            ret_module_path_safe69_v0=0
+            return 0
+        fi
+    done
+    ret_module_path_safe69_v0=1
+    return 0
+}
+
+# require_module_path(mod_name: Text)
+require_module_path__70_v0() {
+    local mod_name_952="${1}"
+    module_path_safe__69_v0 "${mod_name_952}"
+    local ret_module_path_safe69_v0__25_12="${ret_module_path_safe69_v0}"
+    if [ "$(( ! ret_module_path_safe69_v0__25_12 ))" != 0 ]; then
+        error__65_v0 "MODULE: Expected a relative module name without . or .. path components"
+        ret_require_module_path70_v0=''
+        return 1
+    fi
+}
+
+# manifest_path()
+manifest_path__71_v0() {
+    local base_982="${__MOD_DIR_10}"
+    local __length_9="${base_982}"
+    while [ "$(( ${#__length_9} > 1 ))" != 0 ]; do
+        ends_with__23_v0 "${base_982}" "/"
+        local ret_ends_with23_v0__37_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__37_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_10="${base_982}"
+        slice__24_v0 "${base_982}" 0 "$(( ${#__length_10} - 1 ))"
+        base_982="${ret_slice24_v0}"
+    done
+    local command_11
+    command_11="$(dirname "${base_982}")"
+    __status=$?
+    ret_manifest_path71_v0="${command_11}""/SHA256SUMS"
+    return 0
+}
+
+# verify_module_hash(mod_name: Text, mod_code: Text)
+verify_module_hash__72_v0() {
+    local mod_name_980="${1}"
+    local mod_code_981="${2}"
+    manifest_path__71_v0 
+    local manifest_987="${ret_manifest_path71_v0}"
+    file_exists__41_v0 "${manifest_987}"
+    local ret_file_exists41_v0__46_12="${ret_file_exists41_v0}"
+    if [ "$(( ! ret_file_exists41_v0__46_12 ))" != 0 ]; then
+        ret_verify_module_hash72_v0=''
+        return 0
+    fi
+    local command_12
+    command_12="$(awk -v n="modules/${mod_name_980}" '$2 == n { print $1; exit }' "${manifest_987}")"
+    __status=$?
+    local expected_988="${command_12}"
+    if [ "$([ "_${expected_988}" != "_" ]; echo $?)" != 0 ]; then
+        error__65_v0 "VERIFY: ${mod_name_980} is not listed in ${manifest_987}; refusing an unpinned module"
+        ret_verify_module_hash72_v0=''
+        return 1
+    fi
+    local command_13
+    command_13="$(printf '%s
+' "${mod_code_981}" | sha256sum | cut -d' ' -f1)"
+    __status=$?
+    local actual_989="${command_13}"
+    if [ "$([ "_${actual_989}" == "_${expected_988}" ]; echo $?)" != 0 ]; then
+        error__65_v0 "VERIFY: ${mod_name_980} SHA-256 mismatch (expected ${expected_988}, got ${actual_989}); the download or cache was changed"
+        ret_verify_module_hash72_v0=''
+        return 1
+    fi
+    log__64_v0 "VERIFY: ${mod_name_980} matches ${manifest_987}" 1
+}
+
+# validate_module(mod_name: Text, mod_code: Text)
+validate_module__73_v0() {
+    local mod_name_975="${1}"
+    local mod_code_976="${2}"
+    require_module_path__70_v0 "${mod_name_975}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_module73_v0=''
+        return "${__status}"
+    fi
+    trim__10_v0 "${mod_code_976}"
+    local ret_trim10_v0__63_8="${ret_trim10_v0}"
+    if [ "$([ "_${ret_trim10_v0__63_8}" != "_" ]; echo $?)" != 0 ]; then
+        error__65_v0 "VALIDATE_MODULE: ${mod_name_975}: empty Bash script"
+        ret_validate_module73_v0=''
+        return 1
+    fi
+    printf '%s
+' "${mod_code_976}" | bash -n
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_979="${__status}"
+        error__65_v0 "VALIDATE_MODULE: ${mod_name_975}: invalid Bash syntax (exit ${code_979})"
+        ret_validate_module73_v0=''
+        return "${code_979}"
+    fi
+    log__64_v0 "VALIDATE_MODULE: ${mod_name_975}: nonempty Bash syntax valid" 2
+}
+
+# is_downloaded(mod_name: Text)
+is_downloaded__74_v0() {
+    local mod_name_965="${1}"
+    module_path_safe__69_v0 "${mod_name_965}"
+    local ret_module_path_safe69_v0__77_12="${ret_module_path_safe69_v0}"
+    if [ "$(( ! ret_module_path_safe69_v0__77_12 ))" != 0 ]; then
+        ret_is_downloaded74_v0=0
+        return 0
+    fi
+    local mod_path_966="${__MOD_DIR_10}""${mod_name_965}"
+    log__64_v0 "IS_DOWNLOADED: Resolved mod_name = ${mod_path_966}" 2
+    log__64_v0 "IS_DOWNLOADED: Checking if ${mod_path_966} is downloaded" 1
+    file_exists__41_v0 "${__MOD_DIR_10}""${mod_name_965}"
+    local ret_file_exists41_v0__81_8="${ret_file_exists41_v0}"
+    if [ "${ret_file_exists41_v0__81_8}" != 0 ]; then
+        log__64_v0 "IS_DOWNLOADED: ${mod_path_966} is downloaded" 1
+        ret_is_downloaded74_v0=1
+        return 0
+    else
+        log__64_v0 "IS_DOWNLOADED: ${mod_path_966} not downloaded" 1
+        ret_is_downloaded74_v0=0
+        return 0
+    fi
+}
+
+# download(mod_name: Text)
+download__75_v0() {
+    local mod_name_993="${1}"
+    require_module_path__70_v0 "${mod_name_993}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_download75_v0=''
+        return "${__status}"
+    fi
+    build_url__68_v0 "modules/""${mod_name_993}"
+    local url_996="${ret_build_url68_v0}"
+    local destination_997="${__MOD_DIR_10}""${mod_name_993}"
+    log__64_v0 "DOWNLOAD: Downloading ${mod_name_993}" 0
+    log__64_v0 "DOWNLOAD: URL = ${url_996}; destination = ${destination_997}" 2
+    local mod_code_998=""
+    local download_status_999=0
+    local has_curl_1000=1
+    command -v curl > /dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        has_curl_1000=0
+    fi
+    if [ "${has_curl_1000}" != 0 ]; then
+        local command_14
+        command_14="$(curl --fail --location --silent --show-error "${url_996}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1001="${__status}"
+            download_status_999="${code_1001}"
+        fi
+        mod_code_998="${command_14}"
+    else
+        local has_wget_1002=1
+        command -v wget > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            has_wget_1002=0
+        fi
+        if [ "$(( ! has_wget_1002 ))" != 0 ]; then
+            error__65_v0 "DOWNLOAD: ${mod_name_993}: no curl or wget; URL = ${url_996}; destination = ${destination_997}; exit 1"
+            ret_download75_v0=''
+            return 1
+        fi
+        local command_15
+        command_15="$(wget --no-verbose --output-document=- "${url_996}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1003="${__status}"
+            download_status_999="${code_1003}"
+        fi
+        mod_code_998="${command_15}"
+    fi
+    if [ "$(( download_status_999 != 0 ))" != 0 ]; then
+        error__65_v0 "DOWNLOAD: ${mod_name_993}: failed; URL = ${url_996}; destination = ${destination_997}; exit ${download_status_999}"
+        ret_download75_v0=''
+        return "${download_status_999}"
+    fi
+    validate_module__73_v0 "${mod_name_993}" "${mod_code_998}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1004="${__status}"
+        error__65_v0 "DOWNLOAD: ${mod_name_993}: invalid response; URL = ${url_996}; destination = ${destination_997}; exit ${code_1004}"
+        ret_download75_v0=''
+        return "${code_1004}"
+    fi
+    verify_module_hash__72_v0 "${mod_name_993}" "${mod_code_998}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1005="${__status}"
+        error__65_v0 "DOWNLOAD: ${mod_name_993}: hash check failed; URL = ${url_996}; destination = ${destination_997}; exit ${code_1005}"
+        ret_download75_v0=''
+        return "${code_1005}"
+    fi
+    log__64_v0 "DOWNLOAD: Downloaded and validated ${mod_name_993}" 1
+    ret_download75_v0="${mod_code_998}"
+    return 0
+}
+
+# write_dep(mod_name: Text, dep_code: Text)
+write_dep__76_v0() {
+    local mod_name_1007="${1}"
+    local dep_code_1008="${2}"
+    require_module_path__70_v0 "${mod_name_1007}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_write_dep76_v0=''
+        return "${__status}"
+    fi
+    local dep_path_1009="${__MOD_DIR_10}""${mod_name_1007}"
+    log__64_v0 "WRITE_DEP: Resolved dep_path = ${dep_path_1009}" 2
+    log__64_v0 "WRITE_DEP: Writing ${dep_path_1009}" 0
+    local command_16
+    command_16="$(mktemp "${dep_path_1009}.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1010="${__status}"
+        error__65_v0 "WRITE_DEP: Failed to create temporary file for ${dep_path_1009} (exit ${code_1010})"
+        ret_write_dep76_v0=''
+        return "${code_1010}"
+    fi
+    local temp_path_1011="${command_16}"
+    local write_status_1012=0
+    file_write__43_v0 "${temp_path_1011}" "${dep_code_1008}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1015="${__status}"
+        write_status_1012="${code_1015}"
+    fi
+    if [ "$(( write_status_1012 == 0 ))" != 0 ]; then
+        test ! -d "${dep_path_1009}" && chmod 644 "${temp_path_1011}" && mv -f -- "${temp_path_1011}" "${dep_path_1009}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_1016="${__status}"
+            write_status_1012="${code_1016}"
+        fi
+    fi
+    if [ "$(( write_status_1012 != 0 ))" != 0 ]; then
+        rm -f -- "${temp_path_1011}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_write_dep76_v0=''
+            return "${__status}"
+        fi
+        error__65_v0 "WRITE_DEP: Failed to save ${dep_path_1009} (exit ${write_status_1012}); existing cache unchanged"
+        ret_write_dep76_v0=''
+        return "${write_status_1012}"
+    fi
+    log__64_v0 "WRITE_DEP: Saved ${dep_path_1009}" 1
+}
+
+# make_ccdc_dir()
+make_ccdc_dir__77_v0() {
+    log__64_v0 "MAKE_CCDC_DIR: Creating ${__MOD_DIR_10}" 0
+    dir_create__46_v0 "${__MOD_DIR_10}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_992="${__status}"
+        error__65_v0 "MAKE_CCDC_DIR: Failed to create ${__MOD_DIR_10} (exit ${code_992})"
+        ret_make_ccdc_dir77_v0=''
+        return "${code_992}"
+    fi
+    log__64_v0 "MAKE_CCDC_DIR: Directory ready" 1
+}
+
+# ensure_module(mod_name: Text)
+ensure_module__78_v0() {
+    local mod_name_963="${1}"
+    local mod_path_964="${__MOD_DIR_10}""${mod_name_963}"
+    is_downloaded__74_v0 "${mod_name_963}"
+    local ret_is_downloaded74_v0__173_8="${ret_is_downloaded74_v0}"
+    if [ "${ret_is_downloaded74_v0__173_8}" != 0 ]; then
+        file_read__42_v0 "${__MOD_DIR_10}""${mod_name_963}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        code_972="${__status}"
+            error__65_v0 "CACHE: Cannot read ${mod_path_964} (exit ${code_972})"
+            ret_ensure_module78_v0=''
+            return "${code_972}"
+        fi
+        local cached_code_973="${ret_file_read42_v0}"
+        local valid_974=1
+        validate_module__73_v0 "${mod_name_963}" "${cached_code_973}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            valid_974=0
+        fi
+        if [ "${valid_974}" != 0 ]; then
+            verify_module_hash__72_v0 "${mod_name_963}" "${cached_code_973}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                valid_974=0
+            fi
+        fi
+        if [ "${valid_974}" != 0 ]; then
+            log__64_v0 "CACHE: Keeping validated ${mod_name_963}" 1
+            ret_ensure_module78_v0=''
+            return 0
+        fi
+        log__64_v0 "CACHE: Replacing invalid ${mod_path_964}" 0
+    fi
+    make_ccdc_dir__77_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module78_v0=''
+        return "${__status}"
+    fi
+    download__75_v0 "${mod_name_963}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module78_v0=''
+        return "${__status}"
+    fi
+    local mod_code_1006="${ret_download75_v0}"
+    write_dep__76_v0 "${mod_name_963}" "${mod_code_1006}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_ensure_module78_v0=''
+        return "${__status}"
+    fi
+}
+
+# import_module(module_name: Text)
+import_module__79_v0() {
+    local module_name_951="${1}"
+    require_module_path__70_v0 "${module_name_951}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module79_v0=''
+        return "${__status}"
+    fi
+    ensure_module__78_v0 "${module_name_951}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_import_module79_v0=''
+        return "${__status}"
+    fi
+}
+
+# require_modules(module_names: [Text])
+require_modules__80_v0() {
+    local module_names_946=("${!1}")
+    local prepared_947=()
+    for module_name_948 in "${module_names_946[@]}"; do
+        local ready_949=0
+        for name_950 in "${prepared_947[@]}"; do
+            if [ "$([ "_${name_950}" != "_${module_name_948}" ]; echo $?)" != 0 ]; then
+                ready_949=1
+            fi
+        done
+        if [ "$(( ! ready_949 ))" != 0 ]; then
+            import_module__79_v0 "${module_name_948}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_require_modules80_v0=''
+                return "${__status}"
+            fi
+            prepared_947+=("${module_name_948}")
+        fi
+    done
+}
+
+# require_root()
+require_root__84_v0() {
+    local command_23
+    command_23="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_require_root84_v0=''
+        return "${__status}"
+    fi
+    local uid_67="${command_23}"
+    if [ "$([ "_${uid_67}" == "_0" ]; echo $?)" != 0 ]; then
+        echo "Run this action as root or with sudo."
+        ret_require_root84_v0=''
+        return 1
+    fi
+}
+
+__LOG_ROOT_15="/var/ccdc"
+printing_module_16=""
+printing_verbose_17=0
+printing_log_to_file_18=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__94_v0() {
+    local module_name_28="${1}"
+    local verbose_29="${2}"
+    local log_to_file_30="${3}"
+    local module_pattern_31="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_28}" =~ ${module_pattern_31} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_28}"
+        ret_configure_printing94_v0=''
+        return 1
+    fi
+    printing_module_16="${module_name_28}"
+    printing_verbose_17="${verbose_29}"
+    printing_log_to_file_18="${log_to_file_30}"
+}
+
+# print(message: Text, kind: Text)
+print__95_v0() {
+    local message_58="${1}"
+    local kind_59="${2}"
+    if [ "$([ "_${printing_module_16}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print95_v0=''
+        return 1
+    fi
+    local color_60="36"
+    if [ "$(( $([ "_${kind_59}" != "_INFO" ]; echo $?) || $([ "_${kind_59}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_59}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_60="32"
+    elif [ "$([ "_${kind_59}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_60="33"
+    elif [ "$([ "_${kind_59}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_60="31"
+    elif [ "$(( $([ "_${kind_59}" != "_HEADER" ]; echo $?) || $([ "_${kind_59}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_60="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_59}"
+        ret_print95_v0=''
+        return 1
+    fi
+    local path_61="${__LOG_ROOT_15}""/""${printing_module_16}"".log"
+    local show_62
+    show_62="$(( $([ "_${kind_59}" == "_VERBOSE" ]; echo $?) || printing_verbose_17 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_58}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_62}" = 1 ]; then
+                if [ "${kind_59}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_60}" "${kind_59}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_59}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_18}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_15}" &&
+        (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+        mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+        test ! -L "${path_61}" && (test ! -e "${path_61}" || test -f "${path_61}") &&
+        touch "${path_61}" && chmod 600 "${path_61}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_59}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_61}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_59}" "$ccdc_print_line" >> "${path_61}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_63="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_61}"
+        ret_print95_v0=''
+        return "${code_63}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__99_v0() {
+    local message_65="${1}"
+    print__95_v0 "${message_65}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error99_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__101_v0() {
+    local message_57="${1}"
+    print__95_v0 "${message_57}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner101_v0=''
+        return "${__status}"
+    fi
+}
+
+# state_dir(sub: Text)
+state_dir__109_v0() {
+    local sub_1031="${1}"
+    local path_1032="${__LOG_ROOT_15}"
+    if [ "$([ "_${sub_1031}" == "_" ]; echo $?)" != 0 ]; then
+        path_1032="${__LOG_ROOT_15}""/""${sub_1031}"
+    fi
+    umask 077
+      test ! -L "${__LOG_ROOT_15}" && (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+      mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+      test ! -L "${path_1032}" && mkdir -p -- "${path_1032}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1033="${__status}"
+        echo "[ERROR] Cannot prepare state directory ${path_1032}"
+        ret_state_dir109_v0=''
+        return "${code_1033}"
+    fi
+    ret_state_dir109_v0="${path_1032}"
+    return 0
+}
+
+# shq(value: Text)
+shq__111_v0() {
+    local value_1018="${1}"
+    local command_24
+    command_24="$(printf '%q' "${value_1018}")"
+    __status=$?
+    ret_shq111_v0="${command_24}"
+    return 0
+}
+
+__MODULE_NAME_0="ir"
+__MODULE_REQUIRE_1=()
+# print_help()
+print_help__121_v0() {
+    print_banner__101_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help121_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc ir [--out FILE] [-v]"
+    echo "Writes a Markdown draft in the team memo format (To/From/Date/Subject, Incident Details table,"
+    echo "evidence with SHA-256 hashes, actions taken, connections and logins, remediation plan)."
+    echo "Default file: /var/ccdc/ir-<time>.md. Fill in every ___ field and check the timestamps."
+}
+
+# module_shell(action: Text, argument: Text, plan_file: Text)
+module_shell__122_v0() {
+    local action_1028="${1}"
+    local argument_1029="${2}"
+    local plan_file_1030="${3}"
+    state_dir__109_v0 ""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_module_shell122_v0=''
+        return "${__status}"
+    fi
+    :; ( MODULE="${__MODULE_NAME_0}"; PLAN_FILE="${plan_file_1030}"; ccdc_action="${action_1028}"; ccdc_arg="${argument_1029}"
+# ------------- optional settings (leave empty = auto-detect) -------------
+LAN="${LAN:-}"                          # e.g. 192.168.1.0/24  (default: this box's own subnet)
+ALLOW_WEB_OUT="${ALLOW_WEB_OUT:-1}"     # firewall lock: 1 = still allow outbound 80/443 (package installs)
+FW_BACKEND="${FW_BACKEND:-}"            # nft | iptables  (default: nft when it works)
+DRYRUN="${DRYRUN:-0}"                   # 1 = show every plan but change nothing
+LEARN_LOG_RATE="20/second"
+# --------------------------------------------------------------------------
+
+D=/var/ccdc; Q=$D/quarantine; BAK=$D/edits; W=$D/discover; LOG=$D/changes.log; FW=$D/fw
+ME="ccdc"
+TABLE=ccdc_fw
+UTF=0; case "${LANG:-}${LC_ALL:-}" in *UTF-8*|*utf8*|*UTF8*) UTF=1;; esac
+R=; G=; Y=; B=; M=; DIM=; BO=; N=
+[ "$UTF" = 1 ] && { HL="━"; OKS="✔"; BADS="✘"; WRS="!"; AR="➜"; } || { HL="="; OKS="+"; BADS="X"; WRS="!"; AR="->"; }
+
+# ------------------------------ output helpers ------------------------------
+flat()  { printf '%s' "$*" | tr '\n\r\t|' '   /' | cut -c1-400; }
+# Output in printing.ab's format: "[KIND] message" (colored only on a TTY without
+# NO_COLOR), appended with a UTC timestamp to /var/ccdc/$MODULE.log.
+__tty=0; [[ -t 1 && -z "${NO_COLOR+x}" ]] && __tty=1
+__emit() { local kind=$1 color=$2; shift 2; local msg; msg=$(flat "$*")
+  if [ "$__tty" = 1 ]; then printf '\033[%sm[%s]\033[0m %s\n' "$color" "$kind" "$msg"; else printf '[%s] %s\n' "$kind" "$msg"; fi
+  printf '%s [%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$kind" "$msg" >> "$D/${MODULE:-ccdc}.log" 2>/dev/null
+  case "$kind" in ERROR|WARNING) [ -n "${PLAN_FILE:-}" ] && echo x >> "$PLAN_FILE.count";; esac; return 0; }
+hdr()   { echo; __emit HEADER '1;34' "$*"; }
+sub()   { __emit HEADER '1;34' "$*"; }
+ok()    { __emit SUCCESS 32 "$*"; }
+warn()  { __emit WARNING 33 "$*"; }
+bad()   { __emit ERROR 31 "$*"; }
+say()   { __emit INFO 36 "$*"; }
+tip()   { printf '    -> %s\n' "$(flat "$*")"; }
+note()  { mkdir -p "$D"; echo "$(date '+%F %T') ${MODULE:-ccdc}: $*" >> "$LOG"; }
+have()  { command -v "$1" >/dev/null 2>&1; }
+TS()    { date +%Y%m%d-%H%M%S; }
+ask()   { local a; printf '[QUESTION] %s [y/N] ' "$(flat "$*")"; read -r a || { echo; return 1; }; [[ $a =~ ^[Yy] ]]; }
+pause_enter(){ local _x; read -r -p "    Press Enter to continue..." _x || true; }
+port_up(){ timeout 3 bash -c "</dev/tcp/$1/$2" 2>/dev/null; }
+q()     { printf '%q' "$1"; }   # quote a value for a plan command
+indent(){ local p=${1:-      } l; while IFS= read -r l; do printf '%s%s\n' "$p" "$l"; done; }
+
+umask 077
+mkdir -p "$D" "$Q" "$BAK" "$W" "$FW" "$D/cache"; chmod 700 "$D"
+[ "$(df -Pk "$D" 2>/dev/null | awk 'NR==2{print $4}')" -lt 1024 ] 2>/dev/null && bad "the disk holding $D is full: results below can be wrong or missing. Free space first: ccdc mail --disk"
+
+# undo_rec DESCRIPTION COMMAND: remember how to reverse a change. One journal per run in $D/undo/<module>/;
+# `ccdc <module> --restore` replays it backwards (see undo_lib.sh).
+undo_journal() { local d=$D/undo/${MODULE:-ccdc} j id; id="$$-$(sed 's/.*) //' "/proc/$$/stat" 2>/dev/null | cut -d' ' -f20)"
+  mkdir -p "$d"; j=$(ls "$d" 2>/dev/null | grep -- "_$id\$" | head -1); echo "$d/${j:-$(TS)_$id}"; }
+undo_rec() {
+  [ "${ccdc_action:-}" = apply ] || [ -n "${UNDOING:-}" ] || return 0; [ -z "${NOUNDO:-}" ] || return 0
+  printf '%s\t%s\n' "$(flat "$1" | tr '\t' ' ')" "$2" >> "$(undo_journal)"; }
+undo_meta() { make_writable "$1"; undo_rec "owner and mode of $1" "undo_meta $(q "$1"); chown $(stat -c %u:%g -- "$1") $(q "$1"); chmod $(stat -c %a -- "$1") $(q "$1")"; }   # call before chmod/chown
+undo_caps() { local c; c=$(getcap "$1" 2>/dev/null | sed -E 's/^[^ ]+ (= )?//'); [ -n "$c" ] && undo_rec "capabilities of $1" "setcap $(q "$c") $(q "$1")"; }
+undo_sebool() { undo_rec "SELinux boolean $1" "setsebool -P $1 $(getsebool "$1" 2>/dev/null | awk '{print $3}')"; }
+undo_ctr() { local p; p=$("$1" inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$2" 2>/dev/null); undo_rec "start container $2" "$1 start $(q "$2") >/dev/null$([ "$1" = docker ] && [ -n "$p" ] && echo " && docker update --restart=$p $(q "$2") >/dev/null")"; }   # undo_ctr docker|podman NAME
+# ---- files with chattr +i / +a. Red team locks what it plants; `ccdc ssh --harden` locks the SSH config on purpose.
+SSH_LOCKS=/var/ccdc/ssh/IMMUTABLE
+is_locked() { case "$(lsattr -d "$1" 2>/dev/null | cut -d' ' -f1)" in *[ia]*) return 0;; esac; return 1; }
+ssh_unprotect() {   # stop `ccdc ssh`'s locks and watcher before we change a file it guards (the watcher would put it back)
+  [ -s "$SSH_LOCKS" ] && [ -z "${SSH_OPEN:-}" ] || return 0; SSH_OPEN=1
+  local m; for m in /usr/lib/ccdc/modules/ssh "$(dirname "$0")/ssh"; do [ -s "$m" ] && break; m=""; done
+  if [ -n "$m" ] && bash "$m" --unlock </dev/null >/dev/null 2>&1; then warn "The SSH file locks and watcher are now OFF, so this change can stay. Turn them back on when you're done: ccdc ssh --harden --keep-passwords"
+  else bad "ccdc ssh guards this file and will put it back within seconds. Run this first: ccdc ssh --unlock"; return 1; fi; }
+make_writable() {   # call before changing, moving or deleting a file
+  local p; have chattr && have lsattr || return 0
+  grep -qxF -- "$1" "$SSH_LOCKS" 2>/dev/null && { ssh_unprotect || return 1; }
+  for p in "$(dirname "$1")" "$1"; do [ -e "$p" ] && [ ! -L "$p" ] && is_locked "$p" || continue
+    chattr -i -a "$p" 2>/dev/null && { echo "    unlocked $p (it had chattr +i or +a)"; note "UNLOCKED $p"; }; done; true; }
+ssh_watcher() {   # print the program of the tamper watcher `ccdc ssh` installs, only if every line of it is the team's
+  local n b m v="D|LOG|TAG|SSHD_BIN|SSHD_CONFIG|SVC_METHOD|SVC_NAME|F2B|AUDIT|AUDIT_RULES|AKEY"
+  n=$(head -1 /var/ccdc/ssh/watch-name 2>/dev/null); n=${n:-netcfg-sync}; case "$n" in *[!a-z0-9-]*) return 1;; esac
+  b=/usr/local/sbin/$n; [ -f "$b" ] || return 1
+  for m in /usr/lib/ccdc/modules/ssh "$(dirname "$0")/ssh"; do [ -s "$m" ] || continue
+    cmp -s <(awk "/<<'WATCHEOF'\$/{f=1;next} /^WATCHEOF\$/{f=0} f" "$m" | sed -E "s/^($v)='[^']*'\$/\1/") <(sed -E "s#^($v)='[A-Za-z0-9/._-]*'\$#\1#" "$b") && { echo "$b"; return 0; }; done; return 1; }
+is_ours() {   # a file with our name is only ours if it also says what ours says
+  local x w; x=$(grep -vE '^[[:space:]]*(#|$)' "$1" 2>/dev/null)
+  case "$1" in
+    */ccdc-fw.service)     ! grep -E '^Exec' <<<"$x" | grep -qvE '^ExecStart=((/usr)?(/local)?/s?bin/nft -f /etc/ccdc/fw\.nft|/bin/sh /etc/ccdc/fw\.sh)$'; return;;
+    */ccdc-fastfw.service) ! grep -E '^Exec' <<<"$x" | grep -qvE '^ExecStart=(/usr)?(/local)?/s?bin/iptables-restore /etc/ccdc/fastfw\.rules$'; return;;
+    */ccdc-fw.start)       ! grep -qvE '^((/usr)?(/local)?/s?bin/nft -f /etc/ccdc/fw\.nft|/bin/sh /etc/ccdc/fw\.sh)$' <<<"$x"; return;;
+    */ccdc-admins)         ! grep -qvE '^%(sudo|wheel|admin) ALL=\(ALL(:ALL)?\) ALL$' <<<"$x"; return;;
+    */ccdc.conf)           ! grep -qvE '^permit persist :(sudo|wheel|admin)$' <<<"$x"; return;;
+  esac
+  [ -n "${WATCHER+x}" ] || WATCHER=$(ssh_watcher); w=$WATCHER; [ -n "$w" ] || return 1
+  case "$1" in
+    "$w"|/usr/local/bin/"${w##*/}") [ "$1" -ef "$w" ];;   # Fedora 42+ merged sbin into bin
+    "/etc/systemd/system/${w##*/}.service") [ "$(grep -E '^(Exec|User|Env)' <<<"$x")" = "ExecStart=/bin/sh $w" ];;
+    "/etc/systemd/system/${w##*/}.timer")   ! grep -qE '^(Exec|Unit)' <<<"$x";;
+    "/etc/cron.d/${w##*/}")                 [ "$x" = "* * * * * root /bin/sh $w" ];;
+    *) false;; esac; }
+free_name() { local t=$1 n=1; while [ -e "$t" ] || [ -L "$t" ]; do n=$((n+1)); t="$1.$n"; done; echo "$t"; }   # two backups in one second must not overwrite each other
+# bk: copy a file into $BAK before changing (or creating) it.   quar: move a file to quarantine (never delete)
+bk()   { local t f=$1
+         if [ -L "$f" ]; then undo_rec "link $f" "undo_link $(q "$f") $(q "$(readlink "$f")")"; f=$(readlink -f "$f"); fi
+         make_writable "$f" || return 1
+         [ -e "$f" ] || { undo_rec "remove $f (created by this run)" "undo_new $(q "$f")"; return 0; }
+         t=$(free_name "$BAK/$(TS)_$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '_')"); cp -a -- "$f" "$t" && note "BACKUP $f -> $t" && undo_rec "put back $f" "undo_file $(q "$f") $(q "$t")"; }
+quar() { [ -e "$1" ] || [ -L "$1" ] || return 0; local t m; make_writable "$1" || return 1; m=$(stat -c %a -- "$1" 2>/dev/null)
+         t=$(free_name "$Q/$(TS)_$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-120)")
+         { printf 'original=%s\nquarantined=%s\nby=%s\n' "$1" "$(date '+%F %T %z')" "${MODULE:-ccdc}"
+           stat -c 'owner=%U:%G mode=%a size=%s mtime=%y' -- "$1" 2>/dev/null
+           [ -f "$1" ] && have sha256sum && printf 'sha256=%s\n' "$(sha256sum -- "$1" | cut -d' ' -f1)"; } > "$t.info" 2>/dev/null
+         mv -f -- "$1" "$t" || { bad "couldn't quarantine $1"; return 1; }
+         [ -L "$t" ] || chmod 000 "$t" 2>/dev/null   # chmod follows links: never touch what a link points to
+         undo_rec "take $1 out of quarantine" "undo_quar $(q "$1") $(q "$t") $m"; echo "    quarantined $1 -> $t"; note "QUARANTINE $1 -> $t"; }
+
+# tmo SECONDS LABEL cmd...   run a slow command with a time limit + live timer. Ctrl-C stops it cleanly.
+timeout 2 true >/dev/null 2>&1 || { timeout -t 2 true >/dev/null 2>&1 && timeout() { command timeout -t "$@"; }; }   # very old busybox syntax
+TMO_K=(); timeout -k 1 2 true >/dev/null 2>&1 && TMO_K=(-k 5)
+tmo() {
+  local s=$1 label=$2; shift 2
+  timeout "${TMO_K[@]}" "$s" "$@" & local p=$! t=0 rc
+  trap 'kill -TERM -- -'"$p"' 2>/dev/null; kill -TERM '"$p"' 2>/dev/null; trap - INT; kill -INT $BASHPID' INT
+  while kill -0 "$p" 2>/dev/null; do
+    sleep 1; t=$((t+1))
+  done
+  wait "$p"; rc=$?; trap - INT
+  [ "$rc" = 124 ] && warn "$label timed out after ${s}s (skipped it, nothing else affected)"
+  return $rc
+}
+
+# plan_add DESCRIPTION COMMAND [risky]: record a plan item in $PLAN_FILE for Amber's
+# plan_load. Descriptions are flattened (no '|' or newlines) so hostile names cannot
+# split a record; commands must quote arguments with q().
+plan_add() { local r=0; [ "${3:-}" = risky ] && r=1
+  if [ -n "${PLAN_FILE:-}" ]; then printf 'P|%s|%s|%s\n' "$r" "$(flat "$1")" "$(printf '%s' "$2" | tr '\n\r' '  ')" >> "$PLAN_FILE"
+  else say "would offer: $(flat "$1")"; fi; }
+plan_reset() { :; }
+plan_apply() { :; }   # Amber shows and applies the whole plan after the detector finishes
+# ======================================================================
+#  PLATFORM DETECTION  -  everything distro-specific is decided here once
+# ======================================================================
+osr() { sed -n "s/^$1=//p" /etc/os-release 2>/dev/null | head -1 | tr -d '"'; }
+grp_exists() { grep -q "^$1:" /etc/group 2>/dev/null || getent group "$1" >/dev/null 2>&1; }
+detect() {
+  OS_ID=$(osr ID); OS_LIKE=$(osr ID_LIKE); OS_VER=$(osr VERSION_ID); OS_PRETTY=$(osr PRETTY_NAME)
+  [ -z "$OS_PRETTY" ] && [ -f /etc/redhat-release ] && OS_PRETTY=$(head -1 /etc/redhat-release)
+  [ -z "$OS_PRETTY" ] && [ -f /etc/alpine-release ] && OS_PRETTY="Alpine $(cat /etc/alpine-release)"
+  [ -z "$OS_PRETTY" ] && OS_PRETTY="$(uname -s) (unknown distro)"
+  case " $OS_ID $OS_LIKE " in
+    *" alpine "*) FAMILY=alpine;;
+    *" debian "*|*" ubuntu "*) FAMILY=debian;;
+    *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*|*" amzn "*) FAMILY=rhel;;
+    *" suse "*|*" opensuse "*|*" sles "*) FAMILY=suse;;
+    *" arch "*|*" manjaro "*) FAMILY=arch;;
+    *) FAMILY=unknown
+       [ -f /etc/redhat-release ] && FAMILY=rhel; [ -f /etc/debian_version ] && FAMILY=debian; [ -f /etc/alpine-release ] && FAMILY=alpine;;
+  esac
+  # package database
+  case "$FAMILY" in
+    debian) PKG=dpkg;; rhel|suse) PKG=rpm;; alpine) PKG=apk;; arch) PKG=pacman;;
+    *) PKG=none; have dpkg && [ -d /var/lib/dpkg/info ] && PKG=dpkg; have rpm && [ "$PKG" = none ] && PKG=rpm
+       [ -f "${APK_DB:-/lib/apk/db/installed}" ] && PKG=apk; have pacman && [ "$PKG" = none ] && PKG=pacman;;
+  esac
+  PM=none; for x in apt-get dnf yum apk zypper pacman; do have "$x" && { PM=$x; break; }; done
+  [ "$FAMILY" = rhel ] && have dnf && PM=dnf
+  # init system
+  if [ -d /run/systemd/system ]; then INIT=systemd
+  elif have rc-service || [ -x /sbin/openrc-run ] || [ -x /sbin/openrc ]; then INIT=openrc
+  else INIT=sysv; fi
+  # network listing tool
+  if have ss && ss -tln >/dev/null 2>&1; then NETT=ss; elif have netstat && netstat -tln >/dev/null 2>&1; then NETT=netstat; else NETT=proc; fi
+  # firewall backend we will use for our own rules
+  FWB=none
+  [ -z "$FW_BACKEND" ] && [ -s "$FW/backend" ] && FW_BACKEND=$(cat "$FW/backend")
+  if [ "$FW_BACKEND" != iptables ] && have nft && nft list tables >/dev/null 2>&1; then FWB=nft
+  elif have iptables && iptables -S >/dev/null 2>&1; then FWB=iptables
+  elif [ "$FW_BACKEND" = iptables ] && have nft && nft list tables >/dev/null 2>&1; then FWB=nft; fi
+  # firewall manager already on the box (we never fight it)
+  FWMGR=none
+  if have firewall-cmd && timeout 5 firewall-cmd --state 2>/dev/null | grep -q running; then FWMGR=firewalld
+  elif have ufw && timeout 5 ufw status 2>/dev/null | grep -qi 'status: active'; then FWMGR=ufw; fi
+  # admin group, doas
+  ADMIN_GRPS=""; for x in wheel sudo admin; do grp_exists "$x" && ADMIN_GRPS+="$x "; done
+  case "$FAMILY" in debian) SUDOGRP=sudo;; *) SUDOGRP=wheel;; esac
+  grp_exists "$SUDOGRP" || SUDOGRP=$(echo "$ADMIN_GRPS" | awk '{print $1}')
+  [ -z "$SUDOGRP" ] && SUDOGRP=wheel
+  DOAS=0; { have doas || [ -f /etc/doas.conf ] || [ -d /etc/doas.d ]; } && DOAS=1
+  # SELinux / AppArmor
+  MAC=none
+  if have getenforce && [ "$(getenforce 2>/dev/null)" != Disabled ] && [ -n "$(getenforce 2>/dev/null)" ]; then MAC=selinux
+  elif [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ]; then MAC=apparmor; fi
+  # ssh daemon + its service name
+  SSHD=$(command -v sshd 2>/dev/null); [ -z "$SSHD" ] && [ -x /usr/sbin/sshd ] && SSHD=/usr/sbin/sshd
+  SSH_SVC=sshd; DROPBEAR=0
+  if [ -f /lib/systemd/system/ssh.service ] || [ -f /usr/lib/systemd/system/ssh.service ] || { [ -x /etc/init.d/ssh ] && [ ! -x /etc/init.d/sshd ]; }; then SSH_SVC=ssh; fi
+  if [ -z "$SSHD" ] && have dropbear; then DROPBEAR=1; SSH_SVC=dropbear; fi
+  [ -n "$SSHD" ] && [ ! -d /run/sshd ] && [ "$FAMILY" = debian ] && mkdir -p /run/sshd 2>/dev/null   # sshd -t needs it; socket-activated ssh may not have made it yet
+  # logs
+  JOURNAL=0; [ "$INIT" = systemd ] && have journalctl && JOURNAL=1
+  AUTHLOG=""; for x in /var/log/auth.log /var/log/secure /var/log/messages; do [ -s "$x" ] && { AUTHLOG=$x; break; }; done
+  NOLOGIN=/sbin/nologin; [ -x /usr/sbin/nologin ] && NOLOGIN=/usr/sbin/nologin; [ -x "$NOLOGIN" ] || NOLOGIN=/bin/false
+  UID_MIN=$(awk '/^UID_MIN/{print $2}' /etc/login.defs 2>/dev/null); UID_MIN=${UID_MIN:-1000}
+  BUSYBOX=0; case "$(readlink -f "$(command -v ls)" 2>/dev/null)" in *busybox*) BUSYBOX=1;; esac
+  [ -z "$LAN" ] && LAN=$(lan_detect)
+  MYIP=$(myip)
+}
+myip() {
+  local x
+  x=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
+  [ -z "$x" ] && x=$(ip -4 addr 2>/dev/null | awk '/inet /&&$2!~/^127\./{sub(/\/.*/,"",$2);print $2;exit}')
+  [ -z "$x" ] && x=$(awk '/32 host/ && prev !~ /^127\./ {print prev; exit} {prev=$2}' /proc/net/fib_trie 2>/dev/null)
+  [ -z "$x" ] && [ "$BUSYBOX" != 1 ] && x=$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -v '^127\.' | grep -m1 '\.')
+  [ -z "$x" ] && x=$(hostname -i 2>/dev/null | tr ' ' '\n' | grep -v '^127\.' | grep -m1 '\.')
+  echo "$x"
+}
+lan_detect() {   # this box's own subnet, e.g. 192.168.1.0/24
+  local dev x
+  dev=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')
+  if [ -n "$dev" ]; then x=$(ip -4 route show dev "$dev" 2>/dev/null | awk '$1 ~ /\// && $1 !~ /^(0\.0\.0\.0|default)/ {print $1; exit}'); fi
+  [ -z "$x" ] && x=$(ip -4 route 2>/dev/null | awk '$1 ~ /\// && /scope link/ && $0 !~ /docker|podman|br-|virbr|cni|veth|lxc/ {print $1; exit}')
+  if [ -z "$x" ] && [ -r /proc/net/route ]; then   # Iface Destination Gateway Flags RefCnt Use Metric Mask (hex, little-endian)
+    x=$(awk 'function h(s,  i,c,v){v=0; s=toupper(s); for(i=1;i<=length(s);i++){c=index("0123456789ABCDEF",substr(s,i,1))-1; v=v*16+c}; return v}
+      function bits(m,  i,v,b){b=0; for(i=1;i<=7;i+=2){v=h(substr(m,i,2)); while(v>0){b+=v%2; v=int(v/2)}}; return b}
+      NR>1 {n++; I[n]=$1; Dd[n]=$2; Mm[n]=$8; if ($2=="00000000") dev=$1}
+      END {for(i=1;i<=n;i++) if (Dd[i]!="00000000" && (I[i]==dev || (dev=="" && I[i] !~ /^(lo|docker|podman|br-|virbr|veth)/))) {d=Dd[i]
+             printf "%d.%d.%d.%d/%s\n", h(substr(d,7,2)),h(substr(d,5,2)),h(substr(d,3,2)),h(substr(d,1,2)), bits(Mm[i]); exit}}' /proc/net/route)
+  fi
+  echo "${x:-0.0.0.0/0}"
+}
+ip2int() { local IFS=.; set -- $1; echo $(( ($1<<24) + ($2<<16) + ($3<<8) + $4 )); }
+in_cidr() {   # in_cidr IP CIDR
+  local ip=$1 net=${2%/*} bits=${2#*/} m
+  [[ $ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && $net =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+  [ "$bits" = "$2" ] && bits=32; [[ $bits =~ ^[0-9]+$ ]] && [ "$bits" -le 32 ] || return 1; [ "$bits" -eq 0 ] && return 0
+  m=$(( (0xFFFFFFFF << (32-bits)) & 0xFFFFFFFF ))
+  [ $(( $(ip2int "$ip") & m )) -eq $(( $(ip2int "$net") & m )) ]
+}
+is_loop() { case "$1" in 127.*|::1|::ffff:127.*|localhost) return 0;; esac; return 1; }
+is_lan()  { local a=${1#::ffff:}; is_loop "$a" && return 0; in_cidr "$a" "$LAN"; }
+
+# ======================================================================
+#  NETWORK LISTING (ss -> netstat -> /proc)  normalized output
+#   net_listen tcp|udp  -> addr|port|pid|name
+#   net_estab           -> laddr|lport|raddr|rport|pid|name   (TCP established)
+# ======================================================================
+proc_sockmap() {  # inode|pid|name for every socket fd
+  ls -l /proc/[0-9]*/fd 2>/dev/null | awk '
+    /^\/proc\/[0-9]+\/fd:$/ {split($0,a,"/"); pid=a[3]; next}
+    /socket:\[/ {s=$NF; gsub(/[^0-9]/,"",s); print s"|"pid}' | while IFS='|' read -r ino pid; do
+      echo "$ino|$pid|$(cat /proc/$pid/comm 2>/dev/null)"; done
+}
+proc_net() {  # proc_net LISTEN|ESTAB tcp|udp
+  local want=$1 pr=$2
+  proc_sockmap > "$D/.sockmap"
+  { [ -r /proc/net/$pr ] && awk -v v=4 'NR>1{print v, $2, $3, $4, $10}' /proc/net/$pr
+    [ -r /proc/net/${pr}6 ] && awk -v v=6 'NR>1{print v, $2, $3, $4, $10}' /proc/net/${pr}6; } |
+  awk -v want="$want" -v pr="$pr" -v mapf="$D/.sockmap" '
+    function h(s,  i,c,v){v=0; s=toupper(s); for(i=1;i<=length(s);i++){c=index("0123456789ABCDEF",substr(s,i,1))-1; v=v*16+c}; return v}
+    function ad(x, v,  ip,p,a){split(x,p,":"); a=p[1];
+      if (v==4) ip=h(substr(a,7,2))"."h(substr(a,5,2))"."h(substr(a,3,2))"."h(substr(a,1,2));
+      else if (a=="00000000000000000000000000000000") ip="::";
+      else if (a=="00000000000000000000000001000000") ip="::1";
+      else if (substr(a,1,24)=="0000000000000000FFFF0000") ip="::ffff:" h(substr(a,31,2))"."h(substr(a,29,2))"."h(substr(a,27,2))"."h(substr(a,25,2));
+      else ip="v6:" a;
+      return ip "|" h(p[2]) }
+    BEGIN{while ((getline l < mapf) > 0) {split(l,f,"|"); P[f[1]]=f[2]; C[f[1]]=f[3]}}
+    { st=$4; ok=0
+      if (want=="LISTEN" && pr=="tcp" && st=="0A") ok=1
+      if (want=="LISTEN" && pr=="udp" && st=="07") ok=1
+      if (want=="ESTAB" && st=="01") ok=1
+      if (!ok) next
+      if (want=="LISTEN") print ad($2,$1) "|" P[$5] "|" C[$5]
+      else print ad($2,$1) "|" ad($3,$1) "|" P[$5] "|" C[$5] }'
+}
+net_listen() {
+  local pr=${1:-tcp}
+  case "$NETT" in
+    ss) ss -${pr:0:1}lnp 2>/dev/null | awk -v OFS='|' '$1=="State"||$1=="Netid"||$1=="Recv-Q"{next}
+          {l=$4; n=split(l,a,":"); port=a[n]; addr=substr(l,1,length(l)-length(port)-1); gsub(/[][]/,"",addr); sub(/%.*/,"",addr)
+           pid=""; name=""; if (match($0,/pid=[0-9]+/)) pid=substr($0,RSTART+4,RLENGTH-4)
+           if (match($0,/\(\("[^"]*"/)) name=substr($0,RSTART+3,RLENGTH-4); print addr,port,pid,name}';;
+    netstat) netstat -${pr:0:1}lnp 2>/dev/null | awk -v OFS='|' -v pr="$pr" '$1 ~ "^"pr {l=$4; n=split(l,a,":"); port=a[n]; addr=substr(l,1,length(l)-length(port)-1); if(addr=="") addr="::"
+           pp=$NF; pid=""; name=""; if (pp ~ /^[0-9]+\//) {pid=pp; sub(/\/.*/,"",pid); name=pp; sub(/^[0-9]+\//,"",name)}; print addr,port,pid,name}';;
+    *) proc_net LISTEN "$pr";;
+  esac | awk -F'|' '$2 ~ /^[0-9]+$/' | sort -u
+}
+net_estab() {
+  case "$NETT" in
+    ss) ss -tnp state established 2>/dev/null | awk -v OFS='|' '$1=="Recv-Q"||$1=="State"{next}
+          {l=$3; r=$4; n=split(l,a,":"); lp=a[n]; la=substr(l,1,length(l)-length(lp)-1); m=split(r,b,":"); rp=b[m]; ra=substr(r,1,length(r)-length(rp)-1)
+           gsub(/[][]/,"",la); gsub(/[][]/,"",ra); sub(/%.*/,"",la); pid=""; name=""
+           if (match($0,/pid=[0-9]+/)) pid=substr($0,RSTART+4,RLENGTH-4); if (match($0,/\(\("[^"]*"/)) name=substr($0,RSTART+3,RLENGTH-4); print la,lp,ra,rp,pid,name}';;
+    netstat) netstat -tnp 2>/dev/null | awk -v OFS='|' '$1 ~ /^tcp/ && $6=="ESTABLISHED" {l=$4; r=$5; n=split(l,a,":"); lp=a[n]; la=substr(l,1,length(l)-length(lp)-1)
+           m=split(r,b,":"); rp=b[m]; ra=substr(r,1,length(r)-length(rp)-1); pp=$7; pid=""; name=""; if (pp ~ /^[0-9]+\//) {pid=pp; sub(/\/.*/,"",pid); name=pp; sub(/^[0-9]+\//,"",name)}; print la,lp,ra,rp,pid,name}';;
+    *) proc_net ESTAB tcp;;
+  esac
+}
+listen_ports() {  # listen_ports tcp|udp [all]  -> comma list of ports on non-loopback addresses (+22 for tcp)
+  { [ "$1" = tcp ] && echo 22
+    net_listen "$1" | awk -F'|' -v all="$2" 'all=="all" || ($1 !~ /^(127\.|::1$|::ffff:127\.)/) {print $2}'; } | grep -E '^[0-9]+$' | sort -nu | tr '\n' ',' | sed 's/,$//'
+}
+listen_lines() { net_listen tcp | awk -F'|' '{print $1":"$2}' | sort -u; }   # for baselines
+
+# ======================================================================
+#  HTTP probe (curl -> wget -> bash /dev/tcp)   http_probe URL BODY HDR -> "code seconds"
+# ======================================================================
+http_probe() (   # subshell: the proxy variables are dropped for local probes only
+  unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY
+  local url=$1 body=${2:-/dev/null} hdr=${3:-/dev/null}
+  if have curl; then curl -sk -m 5 -o "$body" -D "$hdr" -w '%{http_code} %{time_total}' "$url" 2>/dev/null; return; fi
+  if have wget; then
+    wget -q -S -T 5 -t 1 --no-check-certificate -O "$body" "$url" 2>"$hdr.tmp"
+    local c; c=$(grep -oE 'HTTP/[0-9.]+ [0-9]{3}' "$hdr.tmp" | tail -1 | awk '{print $2}'); sed 's/^ *//' "$hdr.tmp" > "$hdr" 2>/dev/null; rm -f "$hdr.tmp"
+    echo "${c:-000} ?"; return
+  fi
+  case "$url" in https://*) echo "000 ?"; return;; esac
+  local hp=${url#http://}; hp=${hp%%/*}; local h=${hp%:*} p=${hp##*:}; [ "$p" = "$hp" ] && p=80
+  local path="/${url#http://*/}"; [ "$path" = "/$url" ] && path=/
+  timeout 5 bash -c "exec 3<>/dev/tcp/$h/$p; printf 'GET %s HTTP/1.0\r\nHost: %s\r\n\r\n' '$path' '$h' >&3; cat <&3" > "$body.raw" 2>/dev/null
+  sed -n '1,/^\r*$/p' "$body.raw" > "$hdr"; sed '1,/^\r*$/d' "$body.raw" > "$body" 2>/dev/null; rm -f "$body.raw"
+  echo "$(head -1 "$hdr" | awk '{print $2}' | grep -E '^[0-9]{3}$' || echo 000) ?"
+)
+
+# ======================================================================
+#  PACKAGES (dpkg / rpm / apk / pacman)
+# ======================================================================
+OWNED=$D/cache/owned-files
+build_owned() {   # build_owned [force]  -> index of every file a package installed
+  if [ "$1" != force ] && [ -s "$OWNED" ] && [ $(( $(date +%s) - $(stat -c %Y "$OWNED") )) -lt 900 ]; then return 0; fi
+  case "$PKG" in
+    rpm)    timeout 180 rpm -qa --qf '[%{FILENAMES}\n]';;
+    dpkg)   cat /var/lib/dpkg/info/*.list;;
+    apk)    awk '/^F:/{d=substr($0,3)} /^R:/{f=substr($0,3); print (d=="" ? "/" f : "/" d "/" f)}' "${APK_DB:-/lib/apk/db/installed}";;
+    pacman) for x in /var/lib/pacman/local/*/files; do awk '/^%FILES%/{f=1;next} /^%/{f=0} f&&NF{print "/"$0}' "$x"; done;;
+  esac 2>/dev/null | sed 's:/$::' | awk '{print} /^\/(bin|sbin|lib|lib32|lib64|libx32)\//{print "/usr"$0} /^\/usr\/(bin|sbin|lib|lib32|lib64|libx32)\//{print substr($0,5)}' | sort -u > "$OWNED.tmp"
+  mv -f "$OWNED.tmp" "$OWNED"
+}
+owned() { [ -s "$OWNED" ] || build_owned; [ "$PKG" = none ] && return 0
+          local r; r=$(readlink -f -- "$1" 2>/dev/null); grep -qxF -e "$1" -e "${r:-$1}" "$OWNED"; }
+unowned_filter() { [ -s "$OWNED" ] || build_owned; [ "$PKG" = none ] && return 0; awk 'NR==FNR{o[$0]=1;next} !($0 in o)' "$OWNED" -; }
+owner_pkg() {
+  local x r
+  case "$PKG" in
+    rpm)  rpm -qf --qf '%{NAME}\n' -- "$1" 2>/dev/null | grep -v 'not owned' | head -1;;
+    dpkg) for r in "$1" "$(readlink -f -- "$1" 2>/dev/null)" "${1#/usr}"; do [ -n "$r" ] || continue; x=$(dpkg -S -- "$r" 2>/dev/null | head -1 | cut -d: -f1); [ -n "$x" ] && { echo "$x"; return; }; done;;
+    apk)  apk info -W -- "$1" 2>/dev/null | sed -n 's/.* is owned by //p' | head -1 | sed -E 's/-[0-9][^-]*-r[0-9]+$//';;
+    pacman) pacman -Qqo -- "$1" 2>/dev/null | head -1;;
+  esac
+}
+pkg_installed() {
+  case "$PKG" in
+    rpm) rpm -q "$1" >/dev/null 2>&1;;
+    dpkg) dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed';;
+    apk) apk info -e "$1" >/dev/null 2>&1;;
+    pacman) pacman -Q "$1" >/dev/null 2>&1;;
+    *) return 1;;
+  esac
+}
+KEY_PKGS() {
+  case "$PKG" in
+    rpm)  echo openssh-server openssh-clients sudo shadow-utils util-linux coreutils procps-ng iproute bash pam passwd findutils net-tools systemd glibc tar gzip;;
+    dpkg) echo openssh-server openssh-client sudo passwd login util-linux coreutils procps iproute2 bash libpam-modules libpam-modules-bin libpam-runtime findutils net-tools systemd libc-bin tar gzip;;
+    apk)  echo busybox openssh-server openssh-client-default sudo doas shadow util-linux coreutils procps-ng iproute2 bash linux-pam musl-utils;;
+    pacman) echo openssh sudo shadow util-linux coreutils procps-ng iproute2 bash pam systemd glibc tar gzip;;
+  esac
+}
+pkg_verify() {   # print system programs/libraries whose contents differ from the package
+  local p=() x; for x in $(KEY_PKGS); do pkg_installed "$x" && p+=("$x"); done
+  case "$PKG" in
+    rpm)  [ ${#p[@]} -gt 0 ] && rpm -V "${p[@]}" 2>/dev/null | awk '$1 ~ /5/ {print $NF}';;
+    dpkg) [ ${#p[@]} -gt 0 ] && dpkg --verify "${p[@]}" 2>/dev/null | awk '$1 ~ /5/ {print $NF}';;
+    apk)  apk audit --system 2>/dev/null | awk '$1 ~ /^[UXM]$/ {x=$2; if (x !~ /^\//) x="/" x; print x}';;
+    pacman) [ ${#p[@]} -gt 0 ] && pacman -Qkk "${p[@]}" 2>/dev/null | grep -i 'checksum mismatch' | sed -E 's/^[^:]*: [^:]*: ([^ ]+).*/\1/';;
+  esac | grep -E '^/(usr/)?(s?bin|lib|lib64|libexec)/' | sort -u
+}
+pkg_install_cmd() {   # the command that installs packages "$@" on this box
+  case "$PM" in
+    apt-get) echo "DEBIAN_FRONTEND=noninteractive apt-get install -y -q $*";;
+    dnf) echo "dnf -y -q install $*";; yum) echo "yum -y -q install $*";;
+    apk) echo "apk add -q $*";; zypper) echo "zypper -n -q install $*";; pacman) echo "pacman -S --noconfirm $*";;
+    *) echo "false";;
+  esac
+}
+db_client_pkg() { case "$FAMILY" in rhel|suse) echo mariadb;; arch) echo mariadb-clients;; *) echo mariadb-client;; esac; }
+pkg_install() { local c; c=$(pkg_install_cmd "$@"); tmo 240 "installing $*" bash -c "$c" >/dev/null 2>&1; }
+pkg_reinstall() {   # quiet reinstall with a verdict
+  local log="$D/.reinstall.log"; tmo 300 "reinstalling $1" bash -c "$(pkg_reinstall_cmd "$1")" >"$log" 2>&1; local rc=$?
+  if [ $rc -ne 0 ] || grep -qiE 'not possible|unable to|error|no match|not found|failed' "$log"; then warn "reinstall of $1 didn't work: $(grep -iE 'not possible|unable|error|no match|not found|failed' "$log" | head -1)"; return 1; fi
+}
+pkg_reinstall_cmd() {
+  case "$PM" in
+    apt-get) echo "DEBIAN_FRONTEND=noninteractive apt-get install -y -q --reinstall $1";;
+    dnf) echo "dnf -y -q reinstall $1";; yum) echo "yum -y -q reinstall $1";;
+    apk) echo "apk fix -q --reinstall $1";; zypper) echo "zypper -n install -f $1";; pacman) echo "pacman -S --noconfirm $1";;
+    *) echo "false";;
+  esac
+}
+
+# ======================================================================
+#  SERVICES (systemd / OpenRC / SysV)  - names are given without .service
+# ======================================================================
+svc_bare() { echo "${1%.service}"; }
+svc_active() { local s; s=$(svc_bare "$1")
+  case "$INIT" in
+    systemd) systemctl is-active --quiet "$s" 2>/dev/null;;
+    openrc)  rc-service "$s" status >/dev/null 2>&1;;
+    *) if have service; then service "$s" status >/dev/null 2>&1; elif [ -x "/etc/init.d/$s" ]; then "/etc/init.d/$s" status >/dev/null 2>&1; else pgrep -x "$s" >/dev/null; fi;;
+  esac; }
+svc_do() {   # svc_do start|stop|restart|reload|enable|disable NAME
+  local a=$1 s; s=$(svc_bare "$2")
+  case "$INIT" in
+    systemd) systemctl "$a" "$s" 2>/dev/null;;
+    openrc) case "$a" in enable) rc-update add "$s" default >/dev/null;; disable) rc-update del "$s" default >/dev/null 2>&1; rc-update del "$s" boot >/dev/null 2>&1; true;;
+                        *) rc-service "$s" "$a" >/dev/null 2>&1;; esac;;
+    *) case "$a" in enable) if have update-rc.d; then update-rc.d "$s" defaults >/dev/null 2>&1; elif have chkconfig; then chkconfig "$s" on; fi;;
+                    disable) if have update-rc.d; then update-rc.d "$s" disable >/dev/null 2>&1; elif have chkconfig; then chkconfig "$s" off 2>/dev/null; fi; true;;
+                    *) if have service; then service "$s" "$a" >/dev/null 2>&1; elif [ -x "/etc/init.d/$s" ]; then "/etc/init.d/$s" "$a" >/dev/null 2>&1; else false; fi;; esac;;
+  esac; }
+svc_restart() { svc_do restart "$1"; }
+svc_reload()  { svc_do reload "$1" || svc_do restart "$1"; }
+svc_is_enabled() { svc_enabled | grep -qxF -e "$1" -e "$(svc_bare "$1")" -e "$(svc_bare "$1").service"; }
+svc_off()     { local e=0 a=0; svc_is_enabled "$1" && e=1; svc_active "$1" && a=1; [ $e$a = 00 ] || undo_rec "turn $1 back on" "undo_svc $(q "$1") $e $a"
+  svc_do stop "$1"; svc_do disable "$1"; [ "$INIT" = systemd ] && systemctl daemon-reload 2>/dev/null; true; }
+svc_running() {
+  case "$INIT" in
+    systemd) systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}' | sed 's/\.service$//';;
+    openrc)  rc-status -a 2>/dev/null | awk '/\[ *started/{print $1}' | sort -u;;
+    *) if have service; then service --status-all 2>/dev/null | awk '/\[ \+ \]/{print $NF}'; fi;;
+  esac
+}
+svc_enabled() {
+  case "$INIT" in
+    systemd) systemctl list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}';;
+    openrc)  rc-update show -v 2>/dev/null | awk -F'|' '$2 ~ /[a-z]/ {gsub(/ /,"",$1); print $1}';;
+    *) ls /etc/rc[2-5].d/ 2>/dev/null | grep '^S' | sed 's/^S[0-9]*//' | sort -u;;
+  esac
+}
+svc_of_pid() {   # which service runs this PID (best effort)
+  local c x; c=$(cat "/proc/$1/cgroup" 2>/dev/null)
+  x=$(echo "$c" | grep -oE '[A-Za-z0-9@_.:-]+\.service' | tail -1); [ -n "$x" ] && { echo "${x%.service}"; return; }
+  x=$(echo "$c" | grep -oE 'openrc\.[A-Za-z0-9@_.-]+' | head -1); [ -n "$x" ] && { echo "${x#openrc.}"; return; }
+  [ "$INIT" = systemd ] && { x=$(systemctl status "$1" --no-pager 2>/dev/null | head -1 | grep -oE '[A-Za-z0-9@_.:-]+\.service' | head -1); [ -n "$x" ] && { echo "${x%.service}"; return; }; }
+  local comm; comm=$(cat "/proc/$1/comm" 2>/dev/null)
+  for x in "$comm" "${comm%d}" "$comm"d; do [ -x "/etc/init.d/$x" ] && { echo "$x"; return; }; done
+}
+svc_logs() {   # svc_logs NAME LINES
+  local s; s=$(svc_bare "$1")
+  if [ "$JOURNAL" = 1 ]; then journalctl -u "$s" -n "${2:-30}" --no-pager 2>/dev/null
+  else for x in /var/log/messages /var/log/syslog /var/log/daemon.log "/var/log/$s.log" "/var/log/$s/error.log"; do [ -f "$x" ] && grep -i "$s" "$x" 2>/dev/null | tail -n "${2:-30}"; done; fi
+}
+svc_hint() { case "$INIT" in systemd) echo "systemctl restart $1 ; journalctl -u $1 -n 30";; openrc) echo "rc-service $1 restart ; tail /var/log/messages";; *) echo "service $1 restart";; esac; }
+service_files() {   # every place a service/startup entry can live (for baselines and hunts)
+  find /etc/systemd/system /usr/lib/systemd/system /lib/systemd/system /usr/local/lib/systemd/system /run/systemd/system /etc/systemd/user \
+       /root/.config/systemd /home/*/.config/systemd /etc/init.d /etc/local.d /etc/runlevels /etc/rc.local /etc/xdg/autostart \
+       -maxdepth 2 \( -type f -o -type l \) 2>/dev/null | sort -u | while IFS= read -r f; do case "$f" in /etc/systemd/system/*) is_ours "$f" && continue; esac; echo "$f"; done
+}
+
+# ======================================================================
+#  USERS AND GROUPS (shadow-utils or busybox)
+# ======================================================================
+grp_members() { { awk -F: -v g="$1" '$1==g{print $4}' /etc/group; getent group "$1" 2>/dev/null | cut -d: -f4; } | tr ',' '\n' | grep . | sort -u | tr '\n' ' '; }
+user_add() {   # user_add NAME
+  local sh=/bin/bash; [ -x $sh ] || sh=/bin/sh
+  if have useradd; then useradd -m -s "$sh" "$1"; else adduser -D -s "$sh" "$1"; fi; }
+grp_add_user() { undo_rec "take $1 out of group $2" "grp_del_user $(q "$1") $(q "$2")"; if have usermod; then usermod -aG "$2" "$1"; elif have gpasswd; then gpasswd -a "$1" "$2" >/dev/null; else addgroup "$1" "$2"; fi; }
+grp_del_user() { undo_rec "put $1 back in group $2" "grp_add_user $(q "$1") $(q "$2")"; if have gpasswd; then gpasswd -d "$1" "$2" >/dev/null; elif [ "$FAMILY" = alpine ] || [ "$BUSYBOX" = 1 ]; then delgroup "$1" "$2"; else deluser "$1" "$2"; fi; }
+grp_del_cmd()  { echo "grp_del_user $(q "$1") $(q "$2")"; }
+user_lock() {   # lock password + nologin shell
+  local s l=0; s=$(awk -F: -v u="$1" '$1==u{print $7}' /etc/passwd); awk -F: -v u="$1" '$1==u{exit !($2 ~ /^[!*]/)}' /etc/shadow 2>/dev/null && l=1
+  undo_rec "unlock account $1 (shell $s)" "undo_user $(q "$1") $(q "$s") $l"
+  if have usermod; then usermod -L -s "$NOLOGIN" "$1"
+  else passwd -l "$1" >/dev/null 2>&1; NOUNDO=1 bk /etc/passwd; awk -F: -v OFS=: -v u="$1" -v s="$NOLOGIN" '$1==u{$7=s}1' /etc/passwd > /etc/passwd.ccdc && cat /etc/passwd.ccdc > /etc/passwd && rm -f /etc/passwd.ccdc; fi; }
+login_users() { awk -F: '$7!~/(nologin|false|sync|shutdown|halt)$/ && $7!=""{print $1}' /etc/passwd; }
+admin_grants() {   # does group $1 give root through the tool people here use? (a doas rule is no help to someone who types sudo)
+  if have sudo; then grep -qsE "^[[:space:]]*%$1[[:space:]]" /etc/sudoers /etc/sudoers.d/*
+  else grep -qsE "^[[:space:]]*permit[^#]*:$1([[:space:]]|$)" /etc/doas.conf /etc/doas.d/*.conf; fi; }
+keeps_root() {   # can the operator who ran us still become root? (true when there is nobody to check)
+  local u=${SUDO_USER:-} g
+  if [ -n "$u" ] && [ "$u" != root ]; then sudo -n -l -U "$u" 2>/dev/null | grep -qE '\((ALL|root)[^)]*\).* ALL([[:space:]]|$)'; return; fi
+  u=${DOAS_USER:-}; [ -n "$u" ] && [ "$u" != root ] || return 0
+  grep -qsE "^[[:space:]]*permit[^#]*[[:space:]]$u([[:space:]]|$)" /etc/doas.conf /etc/doas.d/*.conf && return 0
+  for g in $(id -nG "$u"); do grep -qsE "^[[:space:]]*permit[^#]*:$g([[:space:]]|$)" /etc/doas.conf /etc/doas.d/*.conf && return 0; done; return 1; }
+
+# ======================================================================
+#  LOGS
+# ======================================================================
+ssh_log() {   # recent sshd login lines
+  if [ "$JOURNAL" = 1 ]; then journalctl -u "$SSH_SVC" -u sshd -u ssh --since "-${1:-30}min" --no-pager 2>/dev/null
+  elif [ -n "$AUTHLOG" ]; then tail -n 3000 "$AUTHLOG" 2>/dev/null | grep -E 'sshd|dropbear'; fi | grep -E 'Accepted|Failed|Invalid|authentication failure|Bad password|Password auth succeeded'
+}
+klog() {   # kernel log (firewall LOG lines)
+  if [ "$JOURNAL" = 1 ]; then journalctl -k --since "${1:--30min}" --no-pager 2>/dev/null
+  else { dmesg 2>/dev/null; tail -n 5000 /var/log/kern.log /var/log/messages 2>/dev/null; }; fi
+}
+
+# ======================================================================
+#  HOST NAMES for nicer firewall plans:  /var/ccdc/hosts.txt ("IP name" per line), /etc/hosts, reverse DNS
+# ======================================================================
+host_name() {
+  local n; n=$(awk -v ip="$1" '$1==ip{print $2; exit}' "$D/hosts.txt" /etc/hosts 2>/dev/null)
+  [ -z "$n" ] && n=$(timeout 2 getent hosts "$1" 2>/dev/null | awk '{print $2; exit}')
+  if is_lan "$1"; then echo "${n:-LAN host}"; else echo "${n:+$n, }internet"; fi
+}
+
+
+# ---- additions for the Amber toolkit ----
+user_lock_note() { user_lock "$1" && note "LOCKED $1"; }
+sudoers_drop() {   # comment a line out of /etc/sudoers; put the old file back if visudo rejects the result
+  cp -a /etc/sudoers "$D/.sudoers.good"; del_line /etc/sudoers "$1"
+  visudo -cf /etc/sudoers >/dev/null 2>&1 || { cp -a "$D/.sudoers.good" /etc/sudoers; warn "visudo rejected the change: put the old file back"; return 1; }; }
+del_line() { local f=$1 l=$2; bk "$f"; awk -v l="$l" '$0==l{print "# ccdc disabled: " $0; next} {print}' "$f" > "$f.ccdc" && cat "$f.ccdc" > "$f" && rm -f "$f.ccdc" && note "COMMENTED $f: $l"; }
+grp_del_cmd()  { echo "grp_del_user $(q "$1") $(q "$2")"; }
+svc_tags() { local t="" n d; n=$(svc_bare "$1"); n=${n%.timer}; n=${n%.socket}
+  svc_active "$n" && t+=" (running now)"
+  if grep -qxF -- "$n" "$W/units" 2>/dev/null; then t+=" (runs the web app)"
+  elif [ -n "$2" ]; then while IFS= read -r d; do [ -n "$d" ] && case "$2" in "$d"/*) t+=" (program is in the web app's folder)"; break;; esac; done < "$W/dirs" 2>/dev/null; fi
+  grep -qxF -- "$n" "$W/critical_units" 2>/dev/null && t+=" (serves an open port)"
+  case "$n" in ssh|sshd|dropbear) t+=" (this is the SSH server)";; esac
+  case "$2" in /opt/splunk/*|/opt/splunkforwarder/*) t+=" (Splunk)";; /opt/redbaronedr/*) t+=" (Red Baron)";; /usr/local/bin/iroh-ssh) t+=" (iroh-ssh: remote access, keep it if your team set it up)";; */podman|*/docker) t+=" (runs a container)";; esac
+  echo "$t"; }
+risky_if() { case "$1" in *"web app"*|*"SSH server"*|*"logged in as"*|*"open port"*|*"(Splunk)"*|*"(Red Baron)"*|*"(iroh-ssh:"*|*"runs a container"*) echo risky;; esac; }
+unit_generated() {   # unit files that snapd and netplan write themselves (no package owns them)
+  local n b; n=$(basename "$1"); b=$(unit_bin "$1")
+  case "$1" in
+    /etc/systemd/system/snap.*.service) [ "$b" = /usr/bin/snap ] && owned "$b";;
+    /etc/systemd/system/snap.*.socket|/etc/systemd/system/snap.*.timer) grep -q '^# Auto-generated' "$1" && owned /usr/bin/snap;;
+    /run/systemd/system/netplan-*.service) [ -d /etc/netplan ] && case "$b" in */ovs-vsctl|*/wpa_supplicant|/usr/sbin/netplan) [ "$(grep -cE '^[[:space:]]*Exec' "$1")" -le 2 ];; *) false;; esac;;
+    *) false;; esac; }
+unit_bin() { grep -m1 -E '^[[:space:]]*ExecStart[[:space:]]*=' "$1" 2>/dev/null | cut -d= -f2- | sed -E 's/^[[:space:]]*[-@+!:]*//' | awk '{print $1}'; }
+initd_bin() { grep -m1 -E '^[[:space:]]*(command|DAEMON|daemon|exec)=' "$1" 2>/dev/null | cut -d= -f2- | tr -d '"'"'" | awk '{print $1}'; }
+SUSP_RE='(curl|wget)[^|]*[|][[:space:]]*(ba)?sh|[[:space:]]nc[[:space:]]|ncat|socat|/dev/tcp/|/dev/udp/|base64[[:space:]]+-d|bash[[:space:]]+-i|python[0-9.]*[[:space:]]+-c|perl[[:space:]]+-e|LD_PRELOAD|mkfifo|alias[[:space:]]+(sudo|ps|ss|netstat|who|w|last|systemctl|passwd|cat|top|kill|lsof|crontab)='
+
+# ---- shared roles / web / firewall-state helpers (from ccdc.sh) ----
+SELF=/nonexistent
+NOT_HTTP=" 21 22 23 25 53 88 110 111 135 139 143 389 445 465 514 587 631 636 993 995 1433 2049 3306 3389 5432 5900 5901 6379 9090 11211 27017 "
+DB_PORTS=" 3306 5432 1433 27017 6379 1521 9042 5984 "
+roles_detect() {   # -> $D/roles : role|detail
+  local ports procs r=""; ports=" $(net_listen tcp | awk -F'|' '{print $2}' | sort -nu | tr '\n' ' ') $(net_listen udp | awk -F'|' '{print "u"$2}' | sort -u | tr '\n' ' ') "
+  procs=" $(cat /proc/[0-9]*/comm 2>/dev/null | sort -u | tr '\n' ' ') "
+  has_p() { case "$ports" in *" $1 "*) return 0;; esac; return 1; }
+  has_c() { local c; for c in "$@"; do case "$procs" in *" $c "*) return 0;; esac; done; return 1; }
+  {
+    if [ -s "$W/urls" ]; then echo "web|$(head -1 "$W/urls" | cut -d'|' -f1) ($(head -1 "$W/urls" | cut -d'|' -f4))"
+    elif [ ! -f "$W/pids" ] && { has_p 80 || has_p 443 || has_p 8080 || has_p 8443 || has_c nginx httpd apache2 lighttpd caddy php-fpm; }; then echo "web|probably (run 'discover' to confirm)"; fi
+    { has_c mysqld mariadbd postgres mongod redis-server sqlservr || has_p 3306 || has_p 5432 || has_p 27017 || has_p 6379; } && echo "db|$(for x in mysqld mariadbd postgres mongod redis-server; do has_c $x && printf '%s ' $x; done)"
+    { has_c master postfix dovecot exim exim4 sendmail || has_p 25 || has_p 143 || has_p 110 || has_p 993 || has_p 587; } && echo "mail|$(for x in master dovecot exim exim4 sendmail; do has_c $x && printf '%s ' ${x/master/postfix}; done)"
+    { has_p 2049 || has_c nfsd rpc.mountd || [ -s /etc/exports ]; } && echo "nfs|$(grep -cvE '^[[:space:]]*(#|$)' /etc/exports 2>/dev/null) export line(s)"
+    { has_p 21 || has_c vsftpd proftpd pure-ftpd; } && echo "ftp|$(for x in vsftpd proftpd pure-ftpd; do has_c $x && printf '%s ' $x; done)"
+    { has_p 445 || has_c smbd; } && echo "smb|samba"
+    { has_c named dnsmasq unbound pdns_server || { has_p 53 && ! has_c systemd-resolve systemd-resolved; }; } && echo "dns|$(for x in named dnsmasq unbound pdns_server; do has_c $x && printf '%s ' $x; done)"
+    { has_p 389 || has_p 636 || has_c slapd; } && echo "ldap|slapd"
+    { has_p 3389 || has_c xrdp Xvnc x11vnc vncserver || has_p 5900 || has_p 5901; } && echo "remote-desktop|$(for x in xrdp Xvnc x11vnc; do has_c $x && printf '%s ' $x; done)"
+    { has_p 23 || has_c telnetd in.telnetd; } && echo "telnet|telnet server"
+  } > "$W/roles"
+}
+roles_show() {
+  sub "Service roles on this box"
+  [ -s "$W/roles" ] || roles_detect
+  if [ -s "$W/roles" ]; then while IFS='|' read -r r x; do say "${BO}$(printf '%-14s' "$r")${N} $x"; done < "$W/roles"
+  else say "no server roles found besides SSH"; fi
+  tip "'harden' audits every role listed here."
+}
+has_role() { grep -q "^$1|" "$W/roles" 2>/dev/null; }
+SKIPDIRS='/(node_modules|\.git|cache|tmp|logs?|sessions?)/'
+WEBSHELL_RE='eval\([[:space:]]*(base64_decode|gzinflate|str_rot13|gzuncompress|\$_(GET|POST|REQUEST|COOKIE))|\$_(GET|POST|REQUEST|COOKIE)\[[^]]*\][[:space:]]*\(|(system|passthru|shell_exec|popen|proc_open|exec)\([[:space:]]*\$_(GET|POST|REQUEST|COOKIE|SERVER)|assert\([[:space:]]*\$_|\$_(GET|POST|REQUEST)\[.(cmd|exec|c|command)\.\]|child_process.*req\.(query|body)|os\.system\(.*request|subprocess.*request\.(args|form|GET|POST)|Runtime\.getRuntime\(\)\.exec\(.*request|/dev/tcp/|nc -e|bash -i|preg_replace\([[:space:]]*.[/#~][^,]*[/#~][imsux]*e[imsux]*.[[:space:]]*,'
+svc_exists_any() { case "$INIT" in systemd) systemctl cat "$1" >/dev/null 2>&1;; *) [ -x "/etc/init.d/$1" ];; esac; }
+fw_joined() { realm list 2>/dev/null | grep -q domain-name || svc_active sssd || svc_active winbind || pgrep -x sssd >/dev/null; }
+fw_active() { case "$FWB" in nft) nft list table inet $TABLE >/dev/null 2>&1;; iptables) iptables -S INPUT 2>/dev/null | grep -q -- '-j CCDC_IN';; *) return 1;; esac; }
+fw_mode() { fw_active && cat "$FW/mode" 2>/dev/null || echo off; }
+svc_test_restart() {   # config test first, then restart
+  local u; u=$(svc_bare "$1")
+  case "$u" in
+    nginx) nginx -t 2>/dev/null || { bad "nginx config test failed - not restarting"; return 1; };;
+    httpd|apache2) { have apachectl && apachectl -t 2>/dev/null; } || { have apache2ctl && apache2ctl -t 2>/dev/null; } || { have httpd && httpd -t 2>/dev/null; } || { bad "apache config test failed - not restarting"; return 1; };;
+    ssh|sshd) [ -n "$SSHD" ] && { "$SSHD" -t 2>/dev/null || { bad "sshd -t failed - not restarting"; return 1; }; };;
+    postfix) have postfix && { postfix check 2>/dev/null || { bad "postfix check failed"; return 1; }; };;
+  esac
+  svc_active "$u" || svc_exists_any "$u" || return 0
+  svc_restart "$u" && ok "restarted $u" || bad "$u failed to restart: $(svc_hint "$u")"
+}
+app_state() {   # "URL code" for the web app and the apps in its subfolders (WordPress in /blog/, Roundcube in /mail/ ...)
+  [ -s "$W/urls" ] || return 0
+  local b d s; b=$(head -1 "$W/urls" | cut -d'|' -f1)
+  { cut -d'|' -f1 "$W/urls" | head -4
+    for d in $(cat "$W/dirs" 2>/dev/null); do for s in "$d"/*/index.php "$d"/*/index.html; do
+      [ -f "$s" ] || continue; s=$(basename "$(dirname "$s")"); case "$s" in install*|setup*|*[!A-Za-z0-9._-]*) ;; *) echo "$b$s/";; esac; done; done | head -6; } |
+    sort -u | while IFS= read -r s; do echo "$s $(http_probe "$s" | cut -d' ' -f1)"; done; }
+app_broke() {   # app_broke "STATE BEFORE": print what answered then and doesn't now (a restart gets a few seconds)
+  local u c n i; while read -r u c; do case "$c" in 2??|3??) ;; *) continue;; esac
+    for i in 1 2 3 4 5 6; do n=$(http_probe "$u" | cut -d' ' -f1); case "$n" in 2??|3??) continue 2;; esac; sleep 1; done
+    echo "$u ($c -> $n)"; done <<<"$1"; }
+wp_check() {   # compare WordPress core with the official checksums. Fills $W/wp.good, $W/wp.changed, $W/wp.extra
+  local v r ver loc list; : > "$W/wp.good"; : > "$W/wp.changed"; : > "$W/wp.extra"; : > "$W/wp.roots"
+  while IFS= read -r v; do r=${v%/wp-includes/version.php}; echo "$r" >> "$W/wp.roots"
+    ver=$(sed -n "s/^\$wp_version = '\([0-9A-Za-z.-]*\)'.*/\1/p" "$v" | head -1); loc=$(sed -n "s/^\$wp_local_package = '\([A-Za-z_]*\)'.*/\1/p" "$v" | head -1); loc=${loc:-en_US}
+    [ -n "$ver" ] || continue; list="$D/cache/wp-$ver-$loc"
+    if [ ! -s "$list" ]; then local url="https://api.wordpress.org/core/checksums/1.0/?version=$ver&locale=$loc"
+      { if have curl; then curl -fsS -m 15 "$url"; else wget -qO- -T 15 "$url"; fi; } 2>/dev/null | tr ',' '\n' | sed -n 's/.*"\([^"]*\)":"\([0-9a-f]\{32\}\)".*/\2  \1/p' | sed 's#\\/#/#g' > "$list"
+      [ "$(wc -l < "$list")" -gt 500 ] || { rm -f "$list"; warn "WordPress $ver in $r: couldn't get the official checksums from wordpress.org, so its own files can't be verified"; continue; }; fi
+    (cd "$r" && cut -c35- "$list" | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done | xargs -0 md5sum 2>/dev/null) | sort > "$W/.wp.now"
+    comm -12 "$W/.wp.now" <(sort "$list") | cut -c35- | sed "s|^|$r/|" >> "$W/wp.good"
+    comm -23 "$W/.wp.now" <(sort "$list") | cut -c35- | grep -vE '^(wp-content/|readme|license|wp-config-sample)' | sed "s|^|$r/|" >> "$W/wp.changed"
+    (cd "$r" && find wp-admin wp-includes -type f 2>/dev/null) | grep -vxF -f <(cut -c35- "$list") | sed "s|^|$r/|" >> "$W/wp.extra"
+  done < <(app_find -path '*/wp-includes/version.php'); true; }
+not_in() { if [ -s "$1" ]; then grep -vxF -f "$1"; else cat; fi; }   # lines of stdin that aren't lines of file $1 (BusyBox drops everything when the file is empty)
+app_find() { [ -s "$W/dirs" ] || return 0; timeout 60 find $(cat "$W/dirs") -xdev "$@" 2>/dev/null; }
+suid_files() {   # SUID files on every local filesystem (-xdev would miss /var or /home on their own disk or btrfs subvolume)
+  local prune=() m
+  while IFS= read -r m; do [ -n "$m" ] && [ "$m" != / ] && prune+=(-path "$(printf '%b' "$m")" -prune -o); done < <(
+    awk '{t[$2]=$3} END {for (m in t) if (t[m] ~ /^(proc|sysfs|cgroup2?|devpts|mqueue|debugfs|tracefs|securityfs|configfs|pstore|bpf|efivarfs|autofs|binfmt_misc|hugetlbfs|nfs.*|cifs|smb3?|9p|virtiofs|fuse.*|ceph|glusterfs|squashfs|iso9660|nsfs|rpc_pipefs|selinuxfs)$/ || (t[m]=="overlay" && m ~ /(docker|contain|podman|k3s|kube)/)) print m}' /proc/mounts)
+  find / "${prune[@]}" -type f -perm -4000 -print 2>/dev/null | sort -u; }
+pf_pipes() {   # Postfix transports that hand mail to a program, without the ones distros ship: NAME|whole entry
+  awk '/^[[:space:]]*(#|$)/{next} /^[[:space:]]/{e=e" "$0; next} {if (e!="") print e; e=$0} END{if (e!="") print e}' "$(postconf -h config_directory 2>/dev/null)/master.cf" 2>/dev/null |
+    awk '$8=="pipe"{$1=$1; print $1"|"$0}' | grep -vE 'argv=(/usr/(lib|libexec)/(dovecot|postfix|cyrus|mailman|ifmail|bsmtp|scalemail)/|/usr/bin/maildrop |uux )'; }
+pf_pipe_off() {   # comment out one transport with its continuation lines
+  local f t; f=$(postconf -h config_directory)/master.cf; bk "$f"; t=$(mktemp "$D/cache/master.XXXXXX")
+  awk -v n="$1" '/^#/||/^[[:space:]]*$/{print; next} !/^[[:space:]]/{off=($1==n && $8=="pipe")} {print (off ? "# ccdc disabled: " : "") $0}' "$f" > "$t"
+  cp "$f" "$D/.master.good"; cat "$t" > "$f"; rm -f "$t"
+  postfix check || { cat "$D/.master.good" > "$f"; bad "postfix check rejected the change: put the old master.cf back"; return 1; }
+  postfix reload; }
+bk_pf() { bk "$(postconf -h config_directory)/main.cf"; }
+preload_libs() { cat /etc/ld.so.preload 2>/dev/null | tr ' \t:' '\n\n\n' | grep -v '^#' | grep .; }
+preload_bad() {   # what /etc/ld.so.preload loads, apart from the Snoopy logger that `ccdc logging` installs
+  preload_libs | while IFS= read -r l; do
+    case "$l" in /usr/local/lib/libsnoopy.so|/usr/lib/libsnoopy.so|/usr/lib64/libsnoopy.so|/lib/libsnoopy.so|/lib64/libsnoopy.so|/usr/lib/*-linux-gnu/libsnoopy.so)
+      [ "$(stat -Lc %u "$l" 2>/dev/null)" = 0 ] && [ $(( 0$(stat -Lc %a "$l") & 022 )) -eq 0 ] && continue;; esac
+    echo "$l"; done; }
+preload_drop() {   # stop loading them, keep Snoopy, then quarantine the libraries themselves
+  local b l; b=$(preload_bad); [ -n "$b" ] || return 0
+  l=$(preload_libs | grep -vxF -- "$b")
+  if [ -n "$l" ]; then bk /etc/ld.so.preload; echo "$l" > /etc/ld.so.preload; else quar /etc/ld.so.preload; fi
+  echo "$b" | while IFS= read -r l; do [ -f "$l" ] && ! owned "$l" && quar "$l"; done; true; }
+apache_bin() { local x; for x in apachectl apache2ctl httpd; do have $x && { echo $x; return; }; done; }
+web_fingerprint() { [ -s "$W/dirs" ] || return 1
+  app_find -type f -size -20480k | grep -vE "$SKIPDIRS|\.(db|sqlite3?|db-wal|db-shm|db-journal|log|pid|sock)$|/(uploads?|media)/" | head -20000 | tr '\n' '\0' | xargs -0 sha256sum 2>/dev/null > "$W/sha256"; }
+ccdc_nginx_tokens() {
+  local cur; cur=$(nginx -T 2>/dev/null | grep -nE '^[[:space:]]*server_tokens[[:space:]]+on' | head -1)
+  local f
+  if [ -n "$cur" ]; then   # an explicit "server_tokens on" exists: edit it instead of duplicating
+    f=$(grep -rlE '^[[:space:]]*server_tokens[[:space:]]+on' /etc/nginx | head -1); bk "$f"; sed -i -E 's/^([[:space:]]*)server_tokens[[:space:]]+on/\1server_tokens off/' "$f"
+  else
+    local dir=/etc/nginx/conf.d; nginx -T 2>/dev/null | grep -qE 'include[[:space:]]+/etc/nginx/http\.d/' && dir=/etc/nginx/http.d
+    mkdir -p "$dir"; f=$dir/00-ccdc-hardening.conf; bk "$f"; echo "server_tokens off;" > "$f"
+  fi
+  [ "$MAC" = selinux ] && restorecon "$f" 2>/dev/null
+  if nginx -t 2>/dev/null; then svc_reload nginx; else bad "nginx -t failed - undoing"; [ -n "$cur" ] && sed -i -E 's/^([[:space:]]*)server_tokens[[:space:]]+off/\1server_tokens on/' "$f" || rm -f "$f"; return 1; fi
+}
+admins_snapshot() { for g in $ADMIN_GRPS root docker; do echo "$g:$(grp_members "$g")"; done; }
+fw_state() { echo "$FWB $(fw_mode)"; }
+FW_OFF_IPT='for T in iptables ip6tables; do command -v $T >/dev/null 2>&1 || continue; while $T -D INPUT -j CCDC_IN 2>/dev/null; do :; done; while $T -D OUTPUT -j CCDC_OUT 2>/dev/null; do :; done; $T -F CCDC_IN 2>/dev/null; $T -X CCDC_IN 2>/dev/null; $T -F CCDC_OUT 2>/dev/null; $T -X CCDC_OUT 2>/dev/null; done; true'
+
+TABLE=ccdc_fw
+detect
+# Incident report draft from what the toolkit recorded: quarantined files (.info),
+# the change log, SSH/auth logs and current outbound connections.
+cmd_ir() {
+  local out=${1:-} since=${2:-}
+  [ -n "$out" ] || out="$D/ir-$(TS).md"
+  local host ip; host=$(hostname); ip=${MYIP:-"___ (this box has no address right now)"}
+  local first last
+  first=$(awk '{print $1" "$2; exit}' "$LOG" 2>/dev/null)
+  last=$(grep -E 'QUARANTINE|APPLIED|LOCKED|REMOVED|KILLED' "$LOG" 2>/dev/null | tail -1 | awk '{print $1" "$2}')
+  local srcs; srcs=$(ssh_log 600 2>/dev/null | grep -oE 'from [0-9a-fA-F:.]+' | awk '{print $2}' | while read -r x; do is_lan "$x" || echo "$x"; done | sort | uniq -c | sort -rn | head -5 | awk '{printf "%s (%s attempts) ", $2, $1}')
+  local accts; accts=$(ssh_log 600 2>/dev/null | grep -E 'Accepted' | grep -oE 'for [^ ]+ from' | awk '{print $2}' | sort -u | tr '\n' ' ')
+  {
+    echo "# Incident Report (draft)"
+    echo
+    echo "**To:** CISO  "
+    echo "**From:** Team ___ - IT & Cyber Defense Division  "
+    echo "**Date:** $(date '+%B %d, %Y')  "
+    echo "**Subject:** Incident Report - $host"
+    echo
+    echo "## Incident Details"
+    echo
+    echo "| Field | Value |"
+    echo "|---|---|"
+    echo "| Affected Host | $host ($ip) |"
+    echo "| Source IP | ${srcs:-unknown - check firewall drops and auth logs} |"
+    echo "| Destination IP | $ip |"
+    echo "| Port and Service | ___ |"
+    echo "| Initial Access Timestamp | ___ (first toolkit record: ${first:-none}) |"
+    echo "| Service Downtime | ___ |"
+    echo "| Remediated Timestamp | ${last:-___} |"
+    echo "| Affected Account | ${accts:-___} |"
+    echo
+    echo "## What happened"
+    echo
+    echo "_Fill in: how the attacker got in (if known), what they planted, what it did._"
+    echo
+    echo "## Evidence: quarantined items"
+    echo
+    local n=0 f
+    for f in "$Q"/*.info; do [ -f "$f" ] || continue
+      if [ -n "$since" ] && [ "$(stat -c %Y "$f")" -lt "$since" ]; then continue; fi
+      n=$((n+1))
+      echo "- \`$(sed -n 's/^original=//p' "$f")\` quarantined $(sed -n 's/^quarantined=//p' "$f") by \`$(sed -n 's/^by=//p' "$f")\`"
+      sed -n 's/^\(owner=.*\)/  - \1/p; s/^sha256=\(.*\)/  - SHA-256 `\1`/p' "$f"
+    done
+    [ "$n" = 0 ] && echo "_none_"
+    echo
+    echo "## Actions taken (from /var/ccdc/changes.log)"
+    echo
+    echo '```'
+    grep -E 'QUARANTINE|APPLIED|LOCKED|REMOVED|KILLED|SERVICE OFF|firewall|RESTORED|password' "$LOG" 2>/dev/null | tail -40
+    echo '```'
+    echo
+    echo "## Connections and logins observed"
+    echo
+    echo '```'
+    ssh_log 600 2>/dev/null | tail -15
+    net_estab | while IFS='|' read -r la lp ra rp pid name; do is_lan "$ra" || echo "outbound: $ra:$rp ($name pid $pid)"; done | head -10
+    echo '```'
+    echo
+    echo "## Remediation plan"
+    echo
+    echo "1. ___"
+    echo "2. Rotate credentials for affected accounts and submit a password change request if they are scored."
+    echo "3. Keep monitoring with \`ccdc hunt\` and \`ccdc watch\`."
+  } > "$out"
+  chmod 600 "$out"
+  ok "draft written to $out ($n quarantined item(s))"
+  tip "fill in the ___ fields, check every timestamp, then export to PDF for the inject portal"
+  note "incident report draft -> $out"
+}
+case "$ccdc_action" in
+  apply) # A full disk can cut a config file short halfway through an edit, so stop before that.
+     for ccdc_arg_dir in /etc /var/ccdc; do
+       [ "$(df -Pk "$ccdc_arg_dir" 2>/dev/null | awk 'NR==2{print $4}')" -ge 10240 ] 2>/dev/null || { bad "less than 10 MB free on the disk holding $ccdc_arg_dir: nothing changed. Free space first (ccdc mail --disk), then run this again."; exit 28; }
+     done
+     # Whatever a detector got wrong, never take the operator's own way to root: check after every change, put it back if so.
+     ccdc_root=0; keeps_root && ccdc_root=1; ccdc_journal=$(undo_journal); ccdc_lines=$(wc -l 2>/dev/null < "$ccdc_journal" || echo 0)
+     # usermod, gpasswd and friends fail on locked account files, so clear those first
+     have lsattr && case "$(lsattr -d /etc /etc/passwd /etc/shadow /etc/group /etc/gshadow 2>/dev/null | cut -d' ' -f1)" in *[ia]*)
+       for ccdc_f in /etc/passwd /etc/shadow /etc/group /etc/gshadow; do make_writable "$ccdc_f"; done;; esac
+     # The same for the web app: what answers now has to answer afterwards. The state is kept for the next item of this run.
+     ccdc_app=$D/cache/app.$(basename "$(undo_journal)" | sed 's/.*_//'); find "$D/cache" -name 'app.*' -mtime +0 -exec rm -f {} + 2>/dev/null; declare -F undo_last >/dev/null && { [ -f "$ccdc_app" ] || app_state > "$ccdc_app"; }
+     eval "$ccdc_arg"; ccdc_rc=$?
+     if [ "$ccdc_root" = 1 ] && ! keeps_root && declare -F undo_last >/dev/null; then
+       undo_last "$(undo_journal)" "$ccdc_lines"
+       bad "that would have taken away YOUR way to root (${SUDO_USER:-${DOAS_USER:-}}), so it was put back. Give yourself another way first: ccdcuser1 in the admin group, tested in a new terminal."
+       exit 77
+     fi
+     if [ -s "$ccdc_app" ]; then
+       # PHP keeps serving a cached copy of a file for a few seconds after it is gone
+       for ccdc_f in $(cat "$W/dirs" 2>/dev/null); do case "$ccdc_arg" in *"$ccdc_f/"*) sleep 3; break;; esac; done
+       ccdc_f=$(app_broke "$(cat "$ccdc_app")")
+       if [ -n "$ccdc_f" ]; then
+         undo_last "$(undo_journal)" "$ccdc_lines"
+         bad "the web app stopped answering after that change, so it was put back: $(flat "$ccdc_f")"
+         exit 78
+       fi
+     fi
+     (exit "$ccdc_rc");;
+  *) # Detectors must not read the operator's answer to the plan prompt (ausearch and others read a piped stdin).
+     if [ -n "${PLAN_FILE:-}" ]; then eval "$ccdc_action" < /dev/null; else eval "$ccdc_action"; fi;;
+esac
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_module_shell122_v0=''
+        return "${__status}"
+    fi
+}
+
+typeset -r args_23=("$0" "$@")
+configure_printing__94_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+verbose_32=0
+out_file_33=""
+out_next_34=0
+index_35=1
+__length_27=("${args_23[@]}")
+while [ "$(( index_35 < ${#__length_27[@]} ))" != 0 ]; do
+    arg_36="${args_23[${index_35}]?"Index out of bounds (at src/modules/ir.ab:783:26)"}"
+    index_35="$(( index_35 + 1 ))"
+    if [ "$(( $([ "_${arg_36}" != "_-h" ]; echo $?) || $([ "_${arg_36}" != "_--help" ]; echo $?) ))" != 0 ]; then
+        print_help__121_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    fi
+    if [ "$(( $([ "_${arg_36}" != "_-v" ]; echo $?) || $([ "_${arg_36}" != "_--verbose" ]; echo $?) ))" != 0 ]; then
+        verbose_32=1
+    else
+        if [ "${out_next_34}" != 0 ]; then
+            out_file_33="${arg_36}"
+            out_next_34=0
+        else
+            if [ "$([ "_${arg_36}" != "_--out" ]; echo $?)" != 0 ]; then
+                out_next_34=1
+            else
+                print_error__99_v0 "Unknown option: ${arg_36}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    exit "${__status}"
+                fi
+                print_help__121_v0 
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    exit "${__status}"
+                fi
+                exit 1
+            fi
+        fi
+    fi
+done
+if [ "${out_next_34}" != 0 ]; then
+    print_error__99_v0 "--out needs a file name."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 1
+fi
+require_root__84_v0 
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+require_modules__80_v0 __MODULE_REQUIRE_1[@]
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+configure_printing__94_v0 "${__MODULE_NAME_0}" "${verbose_32}" 1
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+shq__111_v0 "${out_file_33}"
+ret_shq111_v0__803_30="${ret_shq111_v0}"
+module_shell__122_v0 "cmd_ir ""${ret_shq111_v0__803_30}" "" ""
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi

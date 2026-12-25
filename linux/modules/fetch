@@ -1,0 +1,1593 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_1052="${1}"
+    local delimiter_1053="${2}"
+    local result_1054=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1053}" read -rd '' -A result_1054 < <(printf %s "$text_1052")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_1053}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_1054+=("$REPLY"); done < <(echo "$text_1052")
+            __status=$?
+        else
+            IFS="${delimiter_1053}" read -rd '' -a result_1054 < <(printf %s "$text_1052")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_1053}" read -rd '' -a result_1054 < <(printf %s "$text_1052")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_1054[@]}")
+    return 0
+}
+
+# split_lines(text: Text)
+split_lines__5_v0() {
+    local text_1096="${1}"
+    split__4_v0 "${text_1096}" "
+"
+    ret_split_lines5_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# split_words(text: Text)
+split_words__6_v0() {
+    local text_1108="${1}"
+    split__4_v0 "${text_1108}" " "
+    ret_split_words6_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_1073="${1}"
+    local result_1074=""
+    result_1074="${text_1073#${text_1073%%[![:space:]]*}}"
+    __status=$?
+    result_1074="${result_1074%${result_1074##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_1074}"
+    return 0
+}
+
+# text_contains(source: Text, search: Text)
+text_contains__16_v0() {
+    local source_1064="${1}"
+    local search_1065="${2}"
+    [[ "${source_1064}" == *"${search_1065}"* ]]
+    __status=$?
+    ret_text_contains16_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_81="${1}"
+    local prefix_82="${2}"
+    [[ "${text_81}" == "${prefix_82}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__23_v0() {
+    local text_1062="${1}"
+    local suffix_1063="${2}"
+    [[ "${text_1062}" == *"${suffix_1063}" ]]
+    __status=$?
+    ret_ends_with23_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__24_v0() {
+    local text_1057="${1}"
+    local index_1058="${2}"
+    local length_1059="${3}"
+    local result_1060=""
+    if [ "$(( length_1059 == 0 ))" != 0 ]; then
+        local __length_1="${text_1057}"
+        length_1059="$(( ${#__length_1} - index_1058 ))"
+    fi
+    if [ "$(( length_1059 <= 0 ))" != 0 ]; then
+        ret_slice24_v0="${result_1060}"
+        return 0
+    fi
+    result_1060="${text_1057: ${index_1058}: ${length_1059}}"
+    __status=$?
+    ret_slice24_v0="${result_1060}"
+    return 0
+}
+
+# file_read(path: Text)
+file_read__40_v0() {
+    local path_1083="${1}"
+    local command_2
+    command_2="$(< "${path_1083}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_file_read40_v0=''
+        return "${__status}"
+    fi
+    ret_file_read40_v0="${command_2}"
+    return 0
+}
+
+__LOG_ROOT_5="/var/ccdc"
+printing_module_6=""
+printing_verbose_7=0
+printing_log_to_file_8=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__61_v0() {
+    local module_name_24="${1}"
+    local verbose_25="${2}"
+    local log_to_file_26="${3}"
+    local module_pattern_27="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_24}" =~ ${module_pattern_27} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_24}"
+        ret_configure_printing61_v0=''
+        return 1
+    fi
+    printing_module_6="${module_name_24}"
+    printing_verbose_7="${verbose_25}"
+    printing_log_to_file_8="${log_to_file_26}"
+}
+
+# print(message: Text, kind: Text)
+print__62_v0() {
+    local message_72="${1}"
+    local kind_73="${2}"
+    if [ "$([ "_${printing_module_6}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print62_v0=''
+        return 1
+    fi
+    local color_74="36"
+    if [ "$(( $([ "_${kind_73}" != "_INFO" ]; echo $?) || $([ "_${kind_73}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_73}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_74="32"
+    elif [ "$([ "_${kind_73}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_74="33"
+    elif [ "$([ "_${kind_73}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_74="31"
+    elif [ "$(( $([ "_${kind_73}" != "_HEADER" ]; echo $?) || $([ "_${kind_73}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_74="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_73}"
+        ret_print62_v0=''
+        return 1
+    fi
+    local path_75="${__LOG_ROOT_5}""/""${printing_module_6}"".log"
+    local show_76
+    show_76="$(( $([ "_${kind_73}" == "_VERBOSE" ]; echo $?) || printing_verbose_7 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_72}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_76}" = 1 ]; then
+                if [ "${kind_73}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_74}" "${kind_73}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_73}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_8}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_5}" &&
+        (test ! -e "${__LOG_ROOT_5}" || test -d "${__LOG_ROOT_5}") &&
+        mkdir -p -- "${__LOG_ROOT_5}" && chmod 700 "${__LOG_ROOT_5}" &&
+        test ! -L "${path_75}" && (test ! -e "${path_75}" || test -f "${path_75}") &&
+        touch "${path_75}" && chmod 600 "${path_75}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_73}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_75}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_73}" "$ccdc_print_line" >> "${path_75}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_77="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_75}"
+        ret_print62_v0=''
+        return "${code_77}"
+    fi
+}
+
+# print_info(message: Text)
+print_info__63_v0() {
+    local message_1048="${1}"
+    print__62_v0 "${message_1048}" "INFO"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_info63_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_success(message: Text)
+print_success__64_v0() {
+    local message_1121="${1}"
+    print__62_v0 "${message_1121}" "SUCCESS"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_success64_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__66_v0() {
+    local message_84="${1}"
+    print__62_v0 "${message_84}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error66_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_verbose(message: Text)
+print_verbose__67_v0() {
+    local message_101="${1}"
+    print__62_v0 "${message_101}" "VERBOSE"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_verbose67_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__68_v0() {
+    local message_71="${1}"
+    print__62_v0 "${message_71}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner68_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_header(message: Text)
+print_header__69_v0() {
+    local message_78="${1}"
+    print__62_v0 "${message_78}" "HEADER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_header69_v0=''
+        return "${__status}"
+    fi
+}
+
+# check_binaries(binaries: [Text])
+check_binaries__112_v0() {
+    local binaries_131=("${!1}")
+    local missing_132=()
+    for binary_133 in "${binaries_131[@]}"; do
+        command -v -- "${binary_133}" > /dev/null 2>&1
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            local seen_134=0
+            for existing_135 in "${missing_132[@]}"; do
+                if [ "$([ "_${existing_135}" != "_${binary_133}" ]; echo $?)" != 0 ]; then
+                    seen_134=1
+                fi
+            done
+            if [ "$(( ! seen_134 ))" != 0 ]; then
+                missing_132+=("${binary_133}")
+            fi
+        fi
+    done
+    ret_check_binaries112_v0=("${missing_132[@]}")
+    return 0
+}
+
+# transfer_start_printing(module_name: Text, verbose: Bool)
+transfer_start_printing__122_v0() {
+    local module_name_98="${1}"
+    local verbose_99="${2}"
+    local command_9
+    command_9="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_start_printing122_v0=''
+        return "${__status}"
+    fi
+    local uid_100="${command_9}"
+    configure_printing__61_v0 "${module_name_98}" "${verbose_99}" "$([ "_${uid_100}" != "_0" ]; echo $?)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_start_printing122_v0=''
+        return "${__status}"
+    fi
+    if [ "$([ "_${uid_100}" == "_0" ]; echo $?)" != 0 ]; then
+        print_verbose__67_v0 "File logging is disabled for unprivileged transfers."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_start_printing122_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# transfer_require_tools(tools: [Text])
+transfer_require_tools__123_v0() {
+    local tools_130=("${!1}")
+    check_binaries__112_v0 tools_130[@]
+    local missing_136=("${ret_check_binaries112_v0[@]}")
+    local __length_10=("${missing_136[@]}")
+    if [ "$(( ${#__length_10[@]} > 0 ))" != 0 ]; then
+        print_error__66_v0 "Missing commands: ${missing_136[@]}. Install them with apt-get, dnf/yum, apk, or the package manager for this machine."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_require_tools123_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_require_tools123_v0=''
+        return 1
+    fi
+}
+
+# transfer_valid_url(url: Text)
+transfer_valid_url__124_v0() {
+    local url_87="${1}"
+    local pattern_88="^https?://[^/@[:space:][:cntrl:]]+(/[^[:space:][:cntrl:]]*)?\$"
+    ( export LC_ALL=C; [[ "${url_87}" =~ ${pattern_88} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_url124_v0=0
+        return 0
+    fi
+    ret_transfer_valid_url124_v0=1
+    return 0
+}
+
+# transfer_safe_name(name: Text)
+transfer_safe_name__125_v0() {
+    local name_91="${1}"
+    local pattern_92="^[A-Za-z0-9][A-Za-z0-9._-]*\$"
+    ( export LC_ALL=C; [[ "${name_91}" =~ ${pattern_92} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_safe_name125_v0=0
+        return 0
+    fi
+    local __length_11="${name_91}"
+    ret_transfer_safe_name125_v0="$(( ${#__length_11} <= 255 ))"
+    return 0
+}
+
+# transfer_valid_size(value: Text)
+transfer_valid_size__126_v0() {
+    local value_1076="${1}"
+    local pattern_1077="^(0|[1-9][0-9]*)\$"
+    ( export LC_ALL=C; [[ "${value_1076}" =~ ${pattern_1077} ]] && test "${value_1076}" -le 9223372036854775807 ) 2>/dev/null
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_size126_v0=0
+        return 0
+    fi
+    ret_transfer_valid_size126_v0=1
+    return 0
+}
+
+# transfer_size(path: Text)
+transfer_size__127_v0() {
+    local path_1072="${1}"
+    local command_12
+    command_12="$(wc -c < "${path_1072}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_size127_v0=''
+        return "${__status}"
+    fi
+    trim__10_v0 "${command_12}"
+    local bytes_1075="${ret_trim10_v0}"
+    transfer_valid_size__126_v0 "${bytes_1075}"
+    local ret_transfer_valid_size126_v0__41_12="${ret_transfer_valid_size126_v0}"
+    if [ "$(( ! ret_transfer_valid_size126_v0__41_12 ))" != 0 ]; then
+        print_error__66_v0 "Cannot determine file size: ${path_1072}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_size127_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_size127_v0=''
+        return 1
+    fi
+    ret_transfer_size127_v0="${bytes_1075}"
+    return 0
+}
+
+# transfer_valid_hash(value: Text)
+transfer_valid_hash__128_v0() {
+    local value_1101="${1}"
+    local pattern_1102="^[0-9a-f]+\$"
+    local __length_13="${value_1101}"
+    if [ "$(( ${#__length_13} != 64 ))" != 0 ]; then
+        ret_transfer_valid_hash128_v0=0
+        return 0
+    fi
+    ( export LC_ALL=C; [[ "${value_1101}" =~ ${pattern_1102} ]] )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_transfer_valid_hash128_v0=0
+        return 0
+    fi
+    ret_transfer_valid_hash128_v0=1
+    return 0
+}
+
+# transfer_sha256(path: Text)
+transfer_sha256__129_v0() {
+    local path_1114="${1}"
+    local result_1115=""
+    command -v sha256sum >/dev/null 2>&1
+    __status=$?
+    if [ "${__status}" = 0 ]; then
+        local command_14
+        command_14="$(sha256sum -- "${path_1114}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256129_v0=''
+            return "${__status}"
+        fi
+        result_1115="${command_14}"
+    fi
+    if [ "$([ "_${result_1115}" != "_" ]; echo $?)" != 0 ]; then
+        command -v shasum >/dev/null 2>&1
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "SHA-256 verification requires sha256sum or shasum."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_transfer_sha256129_v0=''
+                return "${__status}"
+            fi
+            ret_transfer_sha256129_v0=''
+            return 1
+        fi
+        local command_15
+        command_15="$(shasum -a 256 -- "${path_1114}")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256129_v0=''
+            return "${__status}"
+        fi
+        result_1115="${command_15}"
+    fi
+    split_words__6_v0 "${result_1115}"
+    local fields_1116=("${ret_split_words6_v0[@]}")
+    local __length_16=("${fields_1116[@]}")
+    transfer_valid_hash__128_v0 "${fields_1116[0]?"Index out of bounds (at src/modules/../utils/transfer.ab:65:59)"}"
+    local ret_transfer_valid_hash128_v0__65_32="${ret_transfer_valid_hash128_v0}"
+    if [ "$(( $(( ${#__length_16[@]} == 0 )) || $(( ! ret_transfer_valid_hash128_v0__65_32 )) ))" != 0 ]; then
+        print_error__66_v0 "Cannot calculate SHA-256 for ${path_1114}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_transfer_sha256129_v0=''
+            return "${__status}"
+        fi
+        ret_transfer_sha256129_v0=''
+        return 1
+    fi
+    ret_transfer_sha256129_v0="${fields_1116[0]?"Index out of bounds (at src/modules/../utils/transfer.ab:69:19)"}"
+    return 0
+}
+
+__MODULE_NAME_0="fetch"
+# fetch_name(url: Text)
+fetch_name__138_v0() {
+    local url_1087="${1}"
+    split__4_v0 "${url_1087}" "?"
+    local ret_split4_v0__11_25=("${ret_split4_v0[@]}")
+    split__4_v0 "${ret_split4_v0__11_25[0]?"Index out of bounds (at src/modules/fetch.ab:11:41)"}" "#"
+    local ret_split4_v0__11_19=("${ret_split4_v0[@]}")
+    local clean_1088="${ret_split4_v0__11_19[0]?"Index out of bounds (at src/modules/fetch.ab:11:50)"}"
+    split__4_v0 "${clean_1088}" "/"
+    local pieces_1089=("${ret_split4_v0[@]}")
+    local __length_18=("${pieces_1089[@]}")
+    ends_with__23_v0 "${clean_1088}" "/"
+    local ret_ends_with23_v0__13_32="${ret_ends_with23_v0}"
+    if [ "$(( $(( ${#__length_18[@]} > 3 )) && $(( ! ret_ends_with23_v0__13_32 )) ))" != 0 ]; then
+        local __length_19=("${pieces_1089[@]}")
+        local name_1090="${pieces_1089[$(( ${#__length_19[@]} - 1 ))]?"Index out of bounds (at src/modules/fetch.ab:14:29)"}"
+        transfer_safe_name__125_v0 "${name_1090}"
+        local ret_transfer_safe_name125_v0__15_12="${ret_transfer_safe_name125_v0}"
+        if [ "${ret_transfer_safe_name125_v0__15_12}" != 0 ]; then
+            ret_fetch_name138_v0="${name_1090}"
+            return 0
+        fi
+    fi
+    ret_fetch_name138_v0="download"
+    return 0
+}
+
+# fetch_normalized_url(url: Text)
+fetch_normalized_url__139_v0() {
+    local url_1051="${1}"
+    split__4_v0 "${url_1051}" "#"
+    local ret_split4_v0__21_16=("${ret_split4_v0[@]}")
+    local link_1055="${ret_split4_v0__21_16[0]?"Index out of bounds (at src/modules/fetch.ab:21:32)"}"
+    starts_with__22_v0 "${link_1055}" "https://tempfile.org/"
+    local ret_starts_with22_v0__22_8="${ret_starts_with22_v0}"
+    if [ "${ret_starts_with22_v0__22_8}" != 0 ]; then
+        split__4_v0 "${link_1055}" "?"
+        local ret_split4_v0__23_20=("${ret_split4_v0[@]}")
+        local path_1056="${ret_split4_v0__23_20[0]?"Index out of bounds (at src/modules/fetch.ab:23:37)"}"
+        local __length_20="${path_1056}"
+        slice__24_v0 "${link_1055}" "${#__length_20}" 0
+        local query_1061="${ret_slice24_v0}"
+        while :
+        do
+            ends_with__23_v0 "${path_1056}" "/"
+            local ret_ends_with23_v0__26_20="${ret_ends_with23_v0}"
+            if [ "$(( ! ret_ends_with23_v0__26_20 ))" != 0 ]; then
+                break
+            fi
+            local __length_21="${path_1056}"
+            slice__24_v0 "${path_1056}" 0 "$(( ${#__length_21} - 1 ))"
+            path_1056="${ret_slice24_v0}"
+        done
+        ends_with__23_v0 "${path_1056}" "/download"
+        local ret_ends_with23_v0__29_16="${ret_ends_with23_v0}"
+        if [ "$(( ! ret_ends_with23_v0__29_16 ))" != 0 ]; then
+            path_1056+="/download"
+        fi
+        link_1055="${path_1056}""${query_1061}"
+    fi
+    starts_with__22_v0 "${link_1055}" "https://transfr.one/"
+    local ret_starts_with22_v0__32_8="${ret_starts_with22_v0}"
+    text_contains__16_v0 "${link_1055}" "?raw="
+    local ret_text_contains16_v0__32_58="${ret_text_contains16_v0}"
+    text_contains__16_v0 "${link_1055}" "&raw="
+    local ret_text_contains16_v0__32_95="${ret_text_contains16_v0}"
+    if [ "$(( $(( ret_starts_with22_v0__32_8 && $(( ! ret_text_contains16_v0__32_58 )) )) && $(( ! ret_text_contains16_v0__32_95 )) ))" != 0 ]; then
+        text_contains__16_v0 "${link_1055}" "?"
+        local ret_text_contains16_v0__33_12="${ret_text_contains16_v0}"
+        if [ "${ret_text_contains16_v0__33_12}" != 0 ]; then
+            link_1055+="&raw=1"
+        else
+            link_1055+="?raw=1"
+        fi
+    fi
+    ret_fetch_normalized_url139_v0="${link_1055}"
+    return 0
+}
+
+# fetch_http(url: Text, output: Text)
+fetch_http__140_v0() {
+    local url_1067="${1}"
+    local output_1068="${2}"
+    transfer_valid_url__124_v0 "${url_1067}"
+    local ret_transfer_valid_url124_v0__39_12="${ret_transfer_valid_url124_v0}"
+    if [ "$(( ! ret_transfer_valid_url124_v0__39_12 ))" != 0 ]; then
+        print_error__66_v0 "Provide a valid HTTP or HTTPS URL without credentials or whitespace."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_http140_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_http140_v0=''
+        return 2
+    fi
+    local array_22=("curl")
+    transfer_require_tools__123_v0 array_22[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_http140_v0=''
+        return "${__status}"
+    fi
+    print_verbose__67_v0 "Downloading ${url_1067}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_http140_v0=''
+        return "${__status}"
+    fi
+    local command_23
+    command_23="$(curl --fail --location --silent --show-error --proto '=http,https' --proto-redir '=http,https' --connect-timeout 5 --max-time 120 --output "${output_1068}" --write-out '%{http_code}' -- "${url_1067}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1069="${__status}"
+        print_error__66_v0 "Download failed (exit ${code_1069}): ${url_1067}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_http140_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_http140_v0=''
+        return "${code_1069}"
+    fi
+    local http_status_1070="${command_23}"
+    if [ "$([ "_${http_status_1070}" == "_200" ]; echo $?)" != 0 ]; then
+        print_error__66_v0 "Expected a complete download (HTTP 200); received HTTP ${http_status_1070}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_http140_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_http140_v0=''
+        return 1
+    fi
+}
+
+# fetch_download(url: Text, output: Text)
+fetch_download__141_v0() {
+    local url_1049="${1}"
+    local output_1050="${2}"
+    fetch_normalized_url__139_v0 "${url_1049}"
+    local link_1066="${ret_fetch_normalized_url139_v0}"
+    fetch_http__140_v0 "${link_1066}" "${output_1050}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_download141_v0=''
+        return "${__status}"
+    fi
+    starts_with__22_v0 "${link_1066}" "https://tmpfiles.org/"
+    local ret_starts_with22_v0__57_8="${ret_starts_with22_v0}"
+    starts_with__22_v0 "${link_1066}" "https://tmpfiles.org/dl/"
+    local ret_starts_with22_v0__57_59="${ret_starts_with22_v0}"
+    if [ "$(( ret_starts_with22_v0__57_8 && $(( ! ret_starts_with22_v0__57_59 )) ))" != 0 ]; then
+        local viewer_1071=0
+        head -c 1024 "${output_1050}" | LC_ALL=C grep -qiE '<html|<!doctype html'
+        __status=$?
+        if [ "${__status}" = 0 ]; then
+            viewer_1071=1
+        fi
+        if [ "${viewer_1071}" != 0 ]; then
+            transfer_size__127_v0 "${output_1050}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_download141_v0=''
+                return "${__status}"
+            fi
+            local bytes_1078="${ret_transfer_size127_v0}"
+            test "${bytes_1078}" -le 1048576
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__66_v0 "tmpfiles viewer exceeds 1 MiB."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_fetch_download141_v0=''
+                    return "${__status}"
+                fi
+                ret_fetch_download141_v0=''
+                return 1
+            fi
+            local __length_24="https://tmpfiles.org/"
+            slice__24_v0 "${link_1066}" "${#__length_24}" 0
+            local ret_slice24_v0__63_38="${ret_slice24_v0}"
+            split__4_v0 "${ret_slice24_v0__63_38}" "?"
+            local ret_split4_v0__63_32=("${ret_split4_v0[@]}")
+            split__4_v0 "${ret_split4_v0__63_32[0]?"Index out of bounds (at src/modules/fetch.ab:63:86)"}" "#"
+            local ret_split4_v0__63_26=("${ret_split4_v0[@]}")
+            local path_1079="${ret_split4_v0__63_26[0]?"Index out of bounds (at src/modules/fetch.ab:63:95)"}"
+            split__4_v0 "${path_1079}" "/"
+            local pieces_1080=("${ret_split4_v0[@]}")
+            local __length_25=("${pieces_1080[@]}")
+            if [ "$(( ${#__length_25[@]} < 2 ))" != 0 ]; then
+                print_error__66_v0 "Unrecognized tmpfiles viewer URL."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_fetch_download141_v0=''
+                    return "${__status}"
+                fi
+                ret_fetch_download141_v0=''
+                return 1
+            fi
+            local __length_26=("${pieces_1080[@]}")
+            local __length_27=("${pieces_1080[@]}")
+            local suffix_1081="/""${pieces_1080[$(( ${#__length_26[@]} - 2 ))]?"Index out of bounds (at src/modules/fetch.ab:66:41)"}""/""${pieces_1080[$(( ${#__length_27[@]} - 1 ))]?"Index out of bounds (at src/modules/fetch.ab:66:73)"}"
+            local selected_1082=""
+            file_read__40_v0 "${output_1050}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_download141_v0=''
+                return "${__status}"
+            fi
+            local ret_file_read40_v0__68_32="${ret_file_read40_v0}"
+            split__4_v0 "${ret_file_read40_v0__68_32}" "\""
+            local ret_split4_v0__68_26=("${ret_split4_v0[@]}")
+            for field_1084 in "${ret_split4_v0__68_26[@]}"; do
+                local candidate_1085="${field_1084}"
+                starts_with__22_v0 "${candidate_1085}" "/dl/"
+                local ret_starts_with22_v0__70_20="${ret_starts_with22_v0}"
+                if [ "${ret_starts_with22_v0__70_20}" != 0 ]; then
+                    candidate_1085="https://tmpfiles.org""${candidate_1085}"
+                fi
+                starts_with__22_v0 "${candidate_1085}" "https://tmpfiles.org/dl/"
+                local ret_starts_with22_v0__71_20="${ret_starts_with22_v0}"
+                ends_with__23_v0 "${candidate_1085}" "${suffix_1081}"
+                local ret_ends_with23_v0__71_75="${ret_ends_with23_v0}"
+                transfer_valid_url__124_v0 "${candidate_1085}"
+                local ret_transfer_valid_url124_v0__71_108="${ret_transfer_valid_url124_v0}"
+                if [ "$(( $(( ret_starts_with22_v0__71_20 && ret_ends_with23_v0__71_75 )) && ret_transfer_valid_url124_v0__71_108 ))" != 0 ]; then
+                    if [ "$(( $([ "_${selected_1082}" == "_" ]; echo $?) && $([ "_${selected_1082}" == "_${candidate_1085}" ]; echo $?) ))" != 0 ]; then
+                        print_error__66_v0 "Ambiguous tmpfiles download page."
+                        __status=$?
+                        if [ "${__status}" != 0 ]; then
+                            ret_fetch_download141_v0=''
+                            return "${__status}"
+                        fi
+                        ret_fetch_download141_v0=''
+                        return 1
+                    fi
+                    selected_1082="${candidate_1085}"
+                fi
+            done
+            if [ "$([ "_${selected_1082}" != "_" ]; echo $?)" != 0 ]; then
+                print_error__66_v0 "No matching tmpfiles download link was found."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_fetch_download141_v0=''
+                    return "${__status}"
+                fi
+                ret_fetch_download141_v0=''
+                return 1
+            fi
+            fetch_http__140_v0 "${selected_1082}" "${output_1050}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_download141_v0=''
+                return "${__status}"
+            fi
+        fi
+    fi
+}
+
+# fetch_reassemble(index_file: Text, output: Text, work: Text)
+fetch_reassemble__142_v0() {
+    local index_file_1092="${1}"
+    local output_1093="${2}"
+    local work_1094="${3}"
+    transfer_size__127_v0 "${index_file_1092}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_reassemble142_v0=''
+        return "${__status}"
+    fi
+    local length_1095="${ret_transfer_size127_v0}"
+    test "${length_1095}" -le 1048576
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Share index exceeds 1 MiB."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    set -o pipefail; LC_ALL=C tr -d '\000' < "${index_file_1092}" | cmp -s "${index_file_1092}" -
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Share index contains binary data."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    LC_ALL=C grep -q '^$' "${index_file_1092}"
+    __status=$?
+    if [ "${__status}" = 0 ]; then
+        print_error__66_v0 "Share index contains a blank record."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    file_read__40_v0 "${index_file_1092}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_reassemble142_v0=''
+        return "${__status}"
+    fi
+    local ret_file_read40_v0__92_33="${ret_file_read40_v0}"
+    split_lines__5_v0 "${ret_file_read40_v0__92_33}"
+    local records_1097=("${ret_split_lines5_v0[@]}")
+    local __length_30=("${records_1097[@]}")
+    local __length_31=("${records_1097[@]}")
+    if [ "$(( $(( ${#__length_30[@]} < 5 )) || $(( ${#__length_31[@]} > 4100 )) ))" != 0 ]; then
+        print_error__66_v0 "Share index must contain 1-4096 parts."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    starts_with__22_v0 "${records_1097[1]?"Index out of bounds (at src/modules/fetch.ab:94:70)"}" "name "
+    local ret_starts_with22_v0__94_50="${ret_starts_with22_v0}"
+    starts_with__22_v0 "${records_1097[2]?"Index out of bounds (at src/modules/fetch.ab:94:110)"}" "size "
+    local ret_starts_with22_v0__94_90="${ret_starts_with22_v0}"
+    starts_with__22_v0 "${records_1097[3]?"Index out of bounds (at src/modules/fetch.ab:94:150)"}" "sha256 "
+    local ret_starts_with22_v0__94_130="${ret_starts_with22_v0}"
+    if [ "$(( $(( $(( $([ "_${records_1097[0]?"Index out of bounds (at src/modules/fetch.ab:94:16)"}" == "_CCDC-SHARE-INDEX 2" ]; echo $?) || $(( ! ret_starts_with22_v0__94_50 )) )) || $(( ! ret_starts_with22_v0__94_90 )) )) || $(( ! ret_starts_with22_v0__94_130 )) ))" != 0 ]; then
+        print_error__66_v0 "Invalid share index header."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    slice__24_v0 "${records_1097[1]?"Index out of bounds (at src/modules/fetch.ab:98:32)"}" 5 0
+    local name_1098="${ret_slice24_v0}"
+    slice__24_v0 "${records_1097[2]?"Index out of bounds (at src/modules/fetch.ab:99:33)"}" 5 0
+    local total_1099="${ret_slice24_v0}"
+    slice__24_v0 "${records_1097[3]?"Index out of bounds (at src/modules/fetch.ab:100:36)"}" 7 0
+    local expected_1100="${ret_slice24_v0}"
+    transfer_safe_name__125_v0 "${name_1098}"
+    local ret_transfer_safe_name125_v0__101_12="${ret_transfer_safe_name125_v0}"
+    transfer_valid_size__126_v0 "${total_1099}"
+    local ret_transfer_valid_size126_v0__101_44="${ret_transfer_valid_size126_v0}"
+    transfer_valid_hash__128_v0 "${expected_1100}"
+    local ret_transfer_valid_hash128_v0__101_78="${ret_transfer_valid_hash128_v0}"
+    if [ "$(( $(( $(( ! ret_transfer_safe_name125_v0__101_12 )) || $(( ! ret_transfer_valid_size126_v0__101_44 )) )) || $(( ! ret_transfer_valid_hash128_v0__101_78 )) ))" != 0 ]; then
+        print_error__66_v0 "Invalid filename, size, or SHA-256 in share index."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    local links_1103=()
+    local sizes_1104=()
+    local hashes_1105=()
+    local sum_1106="0"
+    local index_1107=4
+    local __length_35=("${records_1097[@]}")
+    while [ "$(( index_1107 < ${#__length_35[@]} ))" != 0 ]; do
+        split_words__6_v0 "${records_1097[${index_1107}]?"Index out of bounds (at src/modules/fetch.ab:111:44)"}"
+        local fields_1109=("${ret_split_words6_v0[@]}")
+        local __length_36=("${fields_1109[@]}")
+        if [ "$(( ${#__length_36[@]} != 4 ))" != 0 ]; then
+            print_error__66_v0 "Invalid part record."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_reassemble142_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_reassemble142_v0=''
+            return 1
+        fi
+        transfer_valid_size__126_v0 "${fields_1109[1]?"Index out of bounds (at src/modules/fetch.ab:116:66)"}"
+        local ret_transfer_valid_size126_v0__116_39="${ret_transfer_valid_size126_v0}"
+        transfer_valid_hash__128_v0 "${fields_1109[2]?"Index out of bounds (at src/modules/fetch.ab:116:104)"}"
+        local ret_transfer_valid_hash128_v0__116_77="${ret_transfer_valid_hash128_v0}"
+        transfer_valid_url__124_v0 "${fields_1109[3]?"Index out of bounds (at src/modules/fetch.ab:116:141)"}"
+        local ret_transfer_valid_url124_v0__116_115="${ret_transfer_valid_url124_v0}"
+        if [ "$(( $(( $(( $([ "_${fields_1109[0]?"Index out of bounds (at src/modules/fetch.ab:116:19)"}" == "_part" ]; echo $?) || $(( ! ret_transfer_valid_size126_v0__116_39 )) )) || $(( ! ret_transfer_valid_hash128_v0__116_77 )) )) || $(( ! ret_transfer_valid_url124_v0__116_115 )) ))" != 0 ]; then
+            print_error__66_v0 "Invalid part size, SHA-256, or URL."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_reassemble142_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_reassemble142_v0=''
+            return 1
+        fi
+        local bytes_1110="${fields_1109[1]?"Index out of bounds (at src/modules/fetch.ab:120:30)"}"
+        test "${bytes_1110}" -le "$(( ${total_1099} - ${sum_1106} ))"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Part sizes exceed the declared payload size."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_reassemble142_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_reassemble142_v0=''
+            return 1
+        fi
+        local command_37
+        command_37="$(printf '%s' "$(( ${sum_1106} + ${bytes_1110} ))")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        sum_1106="${command_37}"
+        sizes_1104+=("${bytes_1110}")
+        hashes_1105+=("${fields_1109[2]?"Index out of bounds (at src/modules/fetch.ab:124:27)"}")
+        links_1103+=("${fields_1109[3]?"Index out of bounds (at src/modules/fetch.ab:125:26)"}")
+        index_1107="$(( index_1107 + 1 ))"
+    done
+    if [ "$([ "_${sum_1106}" == "_${total_1099}" ]; echo $?)" != 0 ]; then
+        print_error__66_v0 "Part sizes do not match the declared payload size."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    umask 077; : > "${output_1093}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_reassemble142_v0=''
+        return "${__status}"
+    fi
+    index_1107=0
+    for link_1111 in "${links_1103[@]}"; do
+        local part_1112="${work_1094}""/downloaded-part"
+        fetch_download__141_v0 "${link_1111}" "${part_1112}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        transfer_size__127_v0 "${part_1112}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        local bytes_1113="${ret_transfer_size127_v0}"
+        transfer_sha256__129_v0 "${part_1112}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        local digest_1117="${ret_transfer_sha256129_v0}"
+        if [ "$(( $([ "_${bytes_1113}" == "_${sizes_1104[${index_1107}]?"Index out of bounds (at src/modules/fetch.ab:136:27)"}" ]; echo $?) || $([ "_${digest_1117}" == "_${hashes_1105[${index_1107}]?"Index out of bounds (at src/modules/fetch.ab:136:54)"}" ]; echo $?) ))" != 0 ]; then
+            print_error__66_v0 "Part $(( index_1107 + 1 )) failed size or SHA-256 verification."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_reassemble142_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_reassemble142_v0=''
+            return 1
+        fi
+        cat -- "${part_1112}" >> "${output_1093}" && rm -f -- "${part_1112}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        index_1107="$(( index_1107 + 1 ))"
+    done
+    transfer_size__127_v0 "${output_1093}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_reassemble142_v0=''
+        return "${__status}"
+    fi
+    local actual_size_1118="${ret_transfer_size127_v0}"
+    transfer_sha256__129_v0 "${output_1093}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_reassemble142_v0=''
+        return "${__status}"
+    fi
+    local actual_hash_1119="${ret_transfer_sha256129_v0}"
+    if [ "$(( $([ "_${actual_size_1118}" == "_${total_1099}" ]; echo $?) || $([ "_${actual_hash_1119}" == "_${expected_1100}" ]; echo $?) ))" != 0 ]; then
+        print_error__66_v0 "Reassembled payload failed verification."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_reassemble142_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_reassemble142_v0=''
+        return 1
+    fi
+    ret_fetch_reassemble142_v0="${name_1098}"
+    return 0
+}
+
+# fetch_extract(archive: Text, destination: Text, work: Text)
+fetch_extract__143_v0() {
+    local archive_1122="${1}"
+    local destination_1123="${2}"
+    local work_1124="${3}"
+    local names_1125="${work_1124}""/archive.names"
+    local details_1126="${work_1124}""/archive.details"
+    local warnings_1127="${work_1124}""/archive.warnings"
+    LC_ALL=C tar -tf "${archive_1122}" > "${names_1125}" 2> "${warnings_1127}" &&
+      LC_ALL=C tar -tvf "${archive_1122}" > "${details_1126}" 2>> "${warnings_1127}" &&
+      test ! -s "${warnings_1127}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Cannot inspect archive. The downloaded file remains at ${archive_1122}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_extract143_v0=''
+        return 1
+    fi
+    local array_45=("${names_1125}" "${details_1126}")
+    for listing_1128 in "${array_45[@]}"; do
+        transfer_size__127_v0 "${listing_1128}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        local size_1129="${ret_transfer_size127_v0}"
+        test "${size_1129}" -le 1048576
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Archive listing exceeds 1 MiB; the downloaded file is retained."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_extract143_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_extract143_v0=''
+            return 1
+        fi
+    done
+    (
+        while IFS= read -r member; do
+            while [[ "$member" == ./* ]]; do member=${member#./}; done
+            case "$member" in
+                ''|.) continue ;;
+                /*|..|../*|*/../*|*/..|*\\*) exit 1 ;;
+            esac
+            [[ ! "$member" =~ [[:cntrl:]] ]] || exit 1
+        done < "${names_1125}"
+        while IFS= read -r detail; do
+            # BusyBox gives hardlinks a regular-file marker and an arrow suffix.
+            # Ambiguous names containing that suffix are conservatively rejected.
+            case "$detail" in *' -> '*) exit 1 ;; esac
+            case "$detail" in
+                -?????????\ *|d?????????\ *) ;;
+                *) exit 1 ;;
+            esac
+        done < "${details_1126}"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Archive paths must be relative, without parent traversal, backslashes or control characters; links and special files are not extracted. Archive retained: ${archive_1122}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_extract143_v0=''
+        return 1
+    fi
+    local command_46
+    command_46="$(umask 077; mktemp -d "${destination_1123}/ccdc-extracted-XXXXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Cannot create a fresh extraction directory; archive retained at ${archive_1122}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_extract143_v0=''
+        return 1
+    fi
+    local tree_1130="${command_46}"
+    CCDC_FETCH_EXTRACT="${tree_1130}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_extract143_v0=''
+        return "${__status}"
+    fi
+    local outcome_1131=0
+    tar -xof "${archive_1122}" -C "${tree_1130}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        outcome_1131=1
+    fi
+    if [ "$(( outcome_1131 == 0 ))" != 0 ]; then
+        (
+            set -o pipefail
+            cd -- "${tree_1130}" || exit 1
+            find . -print0 | while IFS= read -r -d '' member; do
+                [[ ! "$member" =~ [[:cntrl:]] && "$member" != *\\* ]] || exit 1
+                [ ! -L "$member" ] || exit 1
+                if [ -d "$member" ]; then chmod 700 "$member" || exit 1
+                elif [ -f "$member" ]; then chmod 600 "$member" || exit 1
+                else exit 1
+                fi
+            done
+        )
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            outcome_1131=1
+        fi
+    fi
+    if [ "$(( outcome_1131 != 0 ))" != 0 ]; then
+        rm -rf -- "${tree_1130}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Cannot clean incomplete extraction: ${tree_1130}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_extract143_v0=''
+                return "${__status}"
+            fi
+        fi
+        CCDC_FETCH_EXTRACT=""
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        print_error__66_v0 "Archive extraction failed; no existing directory was merged or replaced. Download retained: ${archive_1122}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_extract143_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_extract143_v0=''
+        return "${outcome_1131}"
+    fi
+    CCDC_FETCH_EXTRACT=""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_extract143_v0=''
+        return "${__status}"
+    fi
+    print_success__64_v0 "Extracted to: ${tree_1130}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_extract143_v0=''
+        return "${__status}"
+    fi
+}
+
+# fetch_payload(url: Text, destination: Text, name_override: Text, extract: Bool, overwrite: Bool, work: Text)
+fetch_payload__144_v0() {
+    local url_1041="${1}"
+    local destination_1042="${2}"
+    local name_override_1043="${3}"
+    local extract_1044="${4}"
+    local overwrite_1045="${5}"
+    local work_1046="${6}"
+    local downloaded_1047="${work_1046}""/download"
+    print_info__63_v0 "Downloading shared content."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_payload144_v0=''
+        return "${__status}"
+    fi
+    fetch_download__141_v0 "${url_1041}" "${downloaded_1047}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_payload144_v0=''
+        return "${__status}"
+    fi
+    local payload_1086="${downloaded_1047}"
+    fetch_name__138_v0 "${url_1041}"
+    local name_1091="${ret_fetch_name138_v0}"
+    head -c 18 "${downloaded_1047}" | LC_ALL=C grep -F -x -q 'CCDC-SHARE-INDEX 2'
+    __status=$?
+    if [ "${__status}" = 0 ]; then
+        print_verbose__67_v0 "Validating and reassembling the shared index."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_payload144_v0=''
+            return "${__status}"
+        fi
+        payload_1086="${work_1046}""/assembled"
+        fetch_reassemble__142_v0 "${downloaded_1047}" "${payload_1086}" "${work_1046}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_payload144_v0=''
+            return "${__status}"
+        fi
+        name_1091="${ret_fetch_reassemble142_v0}"
+    fi
+    if [ "$([ "_${name_override_1043}" == "_" ]; echo $?)" != 0 ]; then
+        name_1091="${name_override_1043}"
+    fi
+    transfer_safe_name__125_v0 "${name_1091}"
+    local ret_transfer_safe_name125_v0__236_12="${ret_transfer_safe_name125_v0}"
+    if [ "$(( ! ret_transfer_safe_name125_v0__236_12 ))" != 0 ]; then
+        print_error__66_v0 "The download filename is unsafe. Choose a basename with --name."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_payload144_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_payload144_v0=''
+        return 1
+    fi
+    local output_1120="${destination_1042}""/""${name_1091}"
+    test ! -L "${output_1120}" && (test ! -e "${output_1120}" || test -f "${output_1120}")
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Refusing a symbolic link or non-file destination: ${output_1120}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_payload144_v0=''
+            return "${__status}"
+        fi
+        ret_fetch_payload144_v0=''
+        return 1
+    fi
+    test -e "${output_1120}"
+    __status=$?
+    if [ "${__status}" = 0 ]; then
+        if [ "$(( ! overwrite_1045 ))" != 0 ]; then
+            print_error__66_v0 "Destination already exists; use --overwrite to replace the file: ${output_1120}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_payload144_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_payload144_v0=''
+            return 1
+        fi
+    fi
+    chmod 600 "${payload_1086}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_payload144_v0=''
+        return "${__status}"
+    fi
+    if [ "${overwrite_1045}" != 0 ]; then
+        mv -f -- "${payload_1086}" "${output_1120}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Cannot publish downloaded content at ${output_1120}."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_payload144_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_payload144_v0=''
+            return 1
+        fi
+    else
+        ln -n -- "${payload_1086}" "${output_1120}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Cannot publish downloaded content; the destination may already exist: ${output_1120}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_payload144_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_payload144_v0=''
+            return 1
+        fi
+    fi
+    print_success__64_v0 "Downloaded: ${output_1120}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_payload144_v0=''
+        return "${__status}"
+    fi
+    if [ "${extract_1044}" != 0 ]; then
+        fetch_extract__143_v0 "${output_1120}" "${destination_1042}" "${work_1046}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_payload144_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# fetch_transfer(url: Text, directory: Text, name_override: Text, extract: Bool, overwrite: Bool)
+fetch_transfer__145_v0() {
+    local url_1032="${1}"
+    local directory_1033="${2}"
+    local name_override_1034="${3}"
+    local extract_1035="${4}"
+    local overwrite_1036="${5}"
+    local destination_1037="${directory_1033}"
+    if [ "$([ "_${destination_1037}" != "_" ]; echo $?)" != 0 ]; then
+        local command_47
+        command_47="$(date -u +%Y%m%dT%H%M%SZ)"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_transfer145_v0=''
+            return "${__status}"
+        fi
+        local stamp_1038="${command_47}"
+        local command_48
+        command_48="$(umask 077; mktemp -d "./ccdc-fetch-${stamp_1038}-XXXXXXXX")"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "Cannot create the download directory."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_transfer145_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_transfer145_v0=''
+            return 1
+        fi
+        destination_1037="${command_48}"
+    else
+        test ! -L "${destination_1037}" && (test ! -e "${destination_1037}" || test -d "${destination_1037}")
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__66_v0 "The output directory must be a directory, not a symbolic link: ${destination_1037}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_fetch_transfer145_v0=''
+                return "${__status}"
+            fi
+            ret_fetch_transfer145_v0=''
+            return 1
+        fi
+        umask 077; mkdir -p -- "${destination_1037}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_transfer145_v0=''
+            return "${__status}"
+        fi
+    fi
+    local command_49
+    command_49="$(cd -- "${destination_1037}" && pwd -P)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_transfer145_v0=''
+        return "${__status}"
+    fi
+    destination_1037="${command_49}"
+    local command_50
+    command_50="$(umask 077; mktemp -d "${destination_1037}/.ccdc-fetch-XXXXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_transfer145_v0=''
+        return "${__status}"
+    fi
+    local work_1039="${command_50}"
+    CCDC_FETCH_WORK="${work_1039}"
+      CCDC_FETCH_EXTRACT=""
+      trap 'rm -rf -- "$CCDC_FETCH_WORK"; if [ -n "$CCDC_FETCH_EXTRACT" ]; then rm -rf -- "$CCDC_FETCH_EXTRACT"; fi' EXIT
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_fetch_transfer145_v0=''
+        return "${__status}"
+    fi
+    local outcome_1040=0
+    fetch_payload__144_v0 "${url_1032}" "${destination_1037}" "${name_override_1034}" "${extract_1035}" "${overwrite_1036}" "${work_1039}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_1132="${__status}"
+        outcome_1040="${code_1132}"
+    fi
+    rm -rf -- "${work_1039}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        print_error__66_v0 "Could not remove the private download workspace: ${work_1039}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_fetch_transfer145_v0=''
+            return "${__status}"
+        fi
+        if [ "$(( outcome_1040 == 0 ))" != 0 ]; then
+            outcome_1040=1
+        fi
+    fi
+    if [ "$(( outcome_1040 != 0 ))" != 0 ]; then
+        ret_fetch_transfer145_v0=''
+        return "${outcome_1040}"
+    fi
+}
+
+# print_help()
+print_help__146_v0() {
+    print_banner__68_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help146_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc fetch [options] URL"
+    echo "       bash ./fetch [options] URL"
+    echo "Download a shared file or verify and assemble a split share index."
+    print_header__69_v0 "Options"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help146_v0=''
+        return "${__status}"
+    fi
+    echo "  --output-dir DIR  Save inside DIR; default: a new private dated directory"
+    echo "  --name NAME       Override the saved file's basename"
+    echo "  --extract         Extract tar/tar.gz/tgz into a fresh private subdirectory"
+    echo "  --overwrite       Replace an existing regular file after download completes"
+    echo "  -v, --verbose     Show transfer details"
+    echo "  -h, --help        Show help"
+    echo "Archives are retained. Extraction accepts regular files/directories only,"
+    echo "makes them private, and does not restore executable permissions."
+}
+
+# setup(extract: Bool)
+setup__147_v0() {
+    local extract_129="${1}"
+    local array_51=("curl" "mkdir" "mktemp" "rm" "chmod" "ln" "mv" "head" "grep" "date" "wc" "tr" "cmp" "cat")
+    transfer_require_tools__123_v0 array_51[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_setup147_v0=''
+        return "${__status}"
+    fi
+    if [ "${extract_129}" != 0 ]; then
+        local array_52=("tar" "find")
+        transfer_require_tools__123_v0 array_52[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_setup147_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+typeset -r args_19=("$0" "$@")
+configure_printing__61_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+url_28=""
+directory_29=""
+name_30=""
+extract_31=0
+overwrite_32=0
+verbose_33=0
+positional_34=0
+index_35=1
+__length_54=("${args_19[@]}")
+while [ "$(( index_35 < ${#__length_54[@]} ))" != 0 ]; do
+    arg_36="${args_19[${index_35}]?"Index out of bounds (at src/modules/fetch.ab:331:26)"}"
+    starts_with__22_v0 "${arg_36}" "-"
+    ret_starts_with22_v0__347_32="${ret_starts_with22_v0}"
+    if [ "$(( $(( ! positional_34 )) && $(( $([ "_${arg_36}" != "_--help" ]; echo $?) || $([ "_${arg_36}" != "_-h" ]; echo $?) )) ))" != 0 ]; then
+        print_help__146_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    elif [ "$(( $(( ! positional_34 )) && $(( $([ "_${arg_36}" != "_--verbose" ]; echo $?) || $([ "_${arg_36}" != "_-v" ]; echo $?) )) ))" != 0 ]; then
+        verbose_33=1
+    elif [ "$(( $(( ! positional_34 )) && $([ "_${arg_36}" != "_--extract" ]; echo $?) ))" != 0 ]; then
+        extract_31=1
+    elif [ "$(( $(( ! positional_34 )) && $([ "_${arg_36}" != "_--overwrite" ]; echo $?) ))" != 0 ]; then
+        overwrite_32=1
+    elif [ "$(( $(( ! positional_34 )) && $([ "_${arg_36}" != "_--" ]; echo $?) ))" != 0 ]; then
+        positional_34=1
+    elif [ "$(( $(( ! positional_34 )) && $(( $([ "_${arg_36}" != "_--output-dir" ]; echo $?) || $([ "_${arg_36}" != "_--name" ]; echo $?) )) ))" != 0 ]; then
+        index_35="$(( index_35 + 1 ))"
+        __length_55=("${args_19[@]}")
+        starts_with__22_v0 "${args_19[${index_35}]?"Index out of bounds (at src/modules/fetch.ab:340:80)"}" "-"
+        ret_starts_with22_v0__340_63="${ret_starts_with22_v0}"
+        if [ "$(( $(( $(( index_35 >= ${#__length_55[@]} )) || $([ "_${args_19[${index_35}]?"Index out of bounds (at src/modules/fetch.ab:340:47)"}" != "_" ]; echo $?) )) || ret_starts_with22_v0__340_63 ))" != 0 ]; then
+            print_error__66_v0 "${arg_36} requires a value."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 2
+        fi
+        if [ "$([ "_${arg_36}" != "_--name" ]; echo $?)" != 0 ]; then
+            name_30="${args_19[${index_35}]?"Index out of bounds (at src/modules/fetch.ab:344:50)"}"
+        else
+            directory_29="${args_19[${index_35}]?"Index out of bounds (at src/modules/fetch.ab:345:41)"}"
+        fi
+    elif [ "$(( $(( ! positional_34 )) && ret_starts_with22_v0__347_32 ))" != 0 ]; then
+        print_error__66_v0 "Unknown fetch option: ${arg_36}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 2
+    else
+        if [ "$([ "_${url_28}" == "_" ]; echo $?)" != 0 ]; then
+            print_error__66_v0 "Provide one download URL."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 2
+        fi
+        url_28="${arg_36}"
+    fi
+    index_35="$(( index_35 + 1 ))"
+done
+__length_56=("${args_19[@]}")
+if [ "$(( ${#__length_56[@]} == 1 ))" != 0 ]; then
+    print_help__146_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 0
+fi
+transfer_valid_url__124_v0 "${url_28}"
+ret_transfer_valid_url124_v0__356_12="${ret_transfer_valid_url124_v0}"
+if [ "$(( ! ret_transfer_valid_url124_v0__356_12 ))" != 0 ]; then
+    print_error__66_v0 "Provide an HTTP or HTTPS download URL."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 2
+fi
+transfer_safe_name__125_v0 "${name_30}"
+ret_transfer_safe_name125_v0__357_27="${ret_transfer_safe_name125_v0}"
+if [ "$(( $([ "_${name_30}" == "_" ]; echo $?) && $(( ! ret_transfer_safe_name125_v0__357_27 )) ))" != 0 ]; then
+    print_error__66_v0 "--name must be a safe filename, without directory components."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    exit 2
+fi
+transfer_start_printing__122_v0 "${__MODULE_NAME_0}" "${verbose_33}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+setup__147_v0 "${extract_31}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+fetch_transfer__145_v0 "${url_28}" "${directory_29}" "${name_30}" "${extract_31}" "${overwrite_32}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi

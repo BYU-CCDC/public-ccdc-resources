@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# @module_name: fastfw
-# @mod-imports:
 
 if [ -n "$ZSH_VERSION" ]; then
     EXEC_SHELL="zsh"
@@ -15,10 +13,10 @@ else
 fi
 # replace(source: Text, search: Text, replace: Text)
 replace__0_v0() {
-    local source_102="${1}"
-    local search_103="${2}"
-    local replace_104="${3}"
-    local result_105=""
+    local source_109="${1}"
+    local search_110="${2}"
+    local replace_111="${3}"
+    local result_112=""
     left_comp=("${EXEC_SHELL_VERSION[@]}")
     right_comp=(4 3)
     local comp
@@ -39,74 +37,74 @@ replace__0_v0() {
         (( "${#left_comp[@]}" == "${#right_comp[@]}" || "${#left_comp[@]}" > "${#right_comp[@]}" )) && echo 1 || echo 0
 )"
     if [ "$(( $([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?) || $(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp )) ))" != 0 ]; then
-        result_105="${source_102//"${search_103}"/"${replace_104}"}"
+        result_112="${source_109//"${search_110}"/"${replace_111}"}"
         __status=$?
     else
-        result_105="${source_102//"${search_103}"/${replace_104}}"
+        result_112="${source_109//"${search_110}"/${replace_111}}"
         __status=$?
     fi
-    ret_replace0_v0="${result_105}"
+    ret_replace0_v0="${result_112}"
     return 0
 }
 
-__SED_VERSION_UNKNOWN_0=0
-__SED_VERSION_GNU_1=1
-__SED_VERSION_BUSYBOX_2=2
+__SED_VERSION_UNKNOWN_2=0
+__SED_VERSION_GNU_3=1
+__SED_VERSION_BUSYBOX_4=2
 # sed_version()
 sed_version__2_v0() {
     re='Copyright.+Free Software Foundation'; [[ $(sed --version 2>/dev/null) =~ $re ]]
     __status=$?
     if [ "$(( __status == 0 ))" != 0 ]; then
-        ret_sed_version2_v0="${__SED_VERSION_GNU_1}"
+        ret_sed_version2_v0="${__SED_VERSION_GNU_3}"
         return 0
     fi
     re='BusyBox'; [[ $(sed --help 2>&1) =~ $re ]]
     __status=$?
     if [ "$(( __status == 0 ))" != 0 ]; then
-        ret_sed_version2_v0="${__SED_VERSION_BUSYBOX_2}"
+        ret_sed_version2_v0="${__SED_VERSION_BUSYBOX_4}"
         return 0
     fi
-    ret_sed_version2_v0="${__SED_VERSION_UNKNOWN_0}"
+    ret_sed_version2_v0="${__SED_VERSION_UNKNOWN_2}"
     return 0
 }
 
 # replace_regex(source: Text, search: Text, replace_text: Text, extended: Bool)
 replace_regex__3_v0() {
-    local source_97="${1}"
-    local search_98="${2}"
-    local replace_text_99="${3}"
-    local extended_100="${4}"
+    local source_104="${1}"
+    local search_105="${2}"
+    local replace_text_106="${3}"
+    local extended_107="${4}"
     sed_version__2_v0 
-    local sed_version_101="${ret_sed_version2_v0}"
-    replace__0_v0 "${search_98}" "/" "\\/"
-    search_98="${ret_replace0_v0}"
-    replace__0_v0 "${replace_text_99}" "/" "\\/"
-    replace_text_99="${ret_replace0_v0}"
-    if [ "$(( $(( sed_version_101 == __SED_VERSION_GNU_1 )) || $(( sed_version_101 == __SED_VERSION_BUSYBOX_2 )) ))" != 0 ]; then
-        replace__0_v0 "${search_98}" "\\b" "\\\\b"
-        search_98="${ret_replace0_v0}"
+    local sed_version_108="${ret_sed_version2_v0}"
+    replace__0_v0 "${search_105}" "/" "\\/"
+    search_105="${ret_replace0_v0}"
+    replace__0_v0 "${replace_text_106}" "/" "\\/"
+    replace_text_106="${ret_replace0_v0}"
+    if [ "$(( $(( sed_version_108 == __SED_VERSION_GNU_3 )) || $(( sed_version_108 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+        replace__0_v0 "${search_105}" "\\b" "\\\\b"
+        search_105="${ret_replace0_v0}"
     fi
-    if [ "${extended_100}" != 0 ]; then
-        if [ "$(( sed_version_101 == __SED_VERSION_GNU_1 ))" != 0 ]; then
+    if [ "${extended_107}" != 0 ]; then
+        if [ "$(( sed_version_108 == __SED_VERSION_GNU_3 ))" != 0 ]; then
             local command_1
-            command_1="$(sed -r -e "s/${search_98}/${replace_text_99}/g" <<<"${source_97}")"
+            command_1="$(sed -r -e "s/${search_105}/${replace_text_106}/g" <<<"${source_104}")"
             __status=$?
             ret_replace_regex3_v0="${command_1}"
             return 0
         else
             local command_2
-            command_2="$(sed -E -e "s/${search_98}/${replace_text_99}/g" <<<"${source_97}")"
+            command_2="$(sed -E -e "s/${search_105}/${replace_text_106}/g" <<<"${source_104}")"
             __status=$?
             ret_replace_regex3_v0="${command_2}"
             return 0
         fi
     else
-        if [ "$(( $(( sed_version_101 == __SED_VERSION_GNU_1 )) || $(( sed_version_101 == __SED_VERSION_BUSYBOX_2 )) ))" != 0 ]; then
-            replace__0_v0 "${search_98}" "\\|" "|"
-            search_98="${ret_replace0_v0}"
+        if [ "$(( $(( sed_version_108 == __SED_VERSION_GNU_3 )) || $(( sed_version_108 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+            replace__0_v0 "${search_105}" "\\|" "|"
+            search_105="${ret_replace0_v0}"
         fi
         local command_3
-        command_3="$(sed -e "s/${search_98}/${replace_text_99}/g" <<<"${source_97}")"
+        command_3="$(sed -e "s/${search_105}/${replace_text_106}/g" <<<"${source_104}")"
         __status=$?
         ret_replace_regex3_v0="${command_3}"
         return 0
@@ -115,33 +113,33 @@ replace_regex__3_v0() {
 
 # split(text: Text, delimiter: Text)
 split__4_v0() {
-    local text_64="${1}"
-    local delimiter_65="${2}"
-    local result_66=()
+    local text_71="${1}"
+    local delimiter_72="${2}"
+    local result_73=()
     if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
-        IFS="${delimiter_65}" read -rd '' -A result_66 < <(printf %s "$text_64")
+        IFS="${delimiter_72}" read -rd '' -A result_73 < <(printf %s "$text_71")
         __status=$?
     elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
-        if [ "$([ "_${delimiter_65}" != "_
+        if [ "$([ "_${delimiter_72}" != "_
 " ]; echo $?)" != 0 ]; then
-            while read -r -d $'\n'; do result_66+=("$REPLY"); done < <(echo "$text_64")
+            while read -r -d $'\n'; do result_73+=("$REPLY"); done < <(echo "$text_71")
             __status=$?
         else
-            IFS="${delimiter_65}" read -rd '' -a result_66 < <(printf %s "$text_64")
+            IFS="${delimiter_72}" read -rd '' -a result_73 < <(printf %s "$text_71")
             __status=$?
         fi
     elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
-        IFS="${delimiter_65}" read -rd '' -a result_66 < <(printf %s "$text_64")
+        IFS="${delimiter_72}" read -rd '' -a result_73 < <(printf %s "$text_71")
         __status=$?
     fi
-    ret_split4_v0=("${result_66[@]}")
+    ret_split4_v0=("${result_73[@]}")
     return 0
 }
 
 # split_lines(text: Text)
 split_lines__5_v0() {
-    local text_63="${1}"
-    split__4_v0 "${text_63}" "
+    local text_70="${1}"
+    split__4_v0 "${text_70}" "
 "
     ret_split_lines5_v0=("${ret_split4_v0[@]}")
     return 0
@@ -149,27 +147,27 @@ split_lines__5_v0() {
 
 # split_words(text: Text)
 split_words__6_v0() {
-    local text_166="${1}"
-    split__4_v0 "${text_166}" " "
+    local text_173="${1}"
+    split__4_v0 "${text_173}" " "
     ret_split_words6_v0=("${ret_split4_v0[@]}")
     return 0
 }
 
 # trim(text: Text)
 trim__10_v0() {
-    local text_46="${1}"
-    local result_47=""
-    result_47="${text_46#${text_46%%[![:space:]]*}}"
+    local text_53="${1}"
+    local result_54=""
+    result_54="${text_53#${text_53%%[![:space:]]*}}"
     __status=$?
-    result_47="${result_47%${result_47##*[![:space:]]}}"
+    result_54="${result_54%${result_54##*[![:space:]]}}"
     __status=$?
-    ret_trim10_v0="${result_47}"
+    ret_trim10_v0="${result_54}"
     return 0
 }
 
 # lowercase(text: Text)
 lowercase__11_v0() {
-    local text_48="${1}"
+    local text_55="${1}"
     left_comp=("${EXEC_SHELL_VERSION[@]}")
     right_comp=(4 3)
     local comp
@@ -190,69 +188,69 @@ lowercase__11_v0() {
         (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo 1 || echo 0
 )"
     if [ "$(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp ))" != 0 ]; then
-        text_48="$(printf '%s' "${text_48}" | tr '[:upper:]' '[:lower:]')"
+        text_55="$(printf '%s' "${text_55}" | tr '[:upper:]' '[:lower:]')"
         __status=$?
     else
-        typeset -l text_48
-            text_48="${text_48}"
+        typeset -l text_55
+            text_55="${text_55}"
         __status=$?
     fi
-    ret_lowercase11_v0="${text_48}"
+    ret_lowercase11_v0="${text_55}"
     return 0
 }
 
 # parse_int(text: Text)
 parse_int__13_v0() {
-    local text_178="${1}"
-    [ -n "${text_178}" ] && [ "${text_178}" -eq "${text_178}" ] 2>/dev/null
+    local text_185="${1}"
+    [ -n "${text_185}" ] && [ "${text_185}" -eq "${text_185}" ] 2>/dev/null
     __status=$?
     if [ "${__status}" != 0 ]; then
         ret_parse_int13_v0=''
         return "${__status}"
     fi
-    ret_parse_int13_v0="${text_178}"
+    ret_parse_int13_v0="${text_185}"
     return 0
 }
 
 # match_regex(source: Text, search: Text, extended: Bool)
 match_regex__19_v0() {
-    local source_171="${1}"
-    local search_172="${2}"
-    local extended_173="${3}"
+    local source_178="${1}"
+    local search_179="${2}"
+    local extended_180="${3}"
     sed_version__2_v0 
-    local sed_version_174="${ret_sed_version2_v0}"
-    replace__0_v0 "${search_172}" "/" "\\/"
-    search_172="${ret_replace0_v0}"
-    local output_175=""
-    if [ "$(( $(( sed_version_174 == __SED_VERSION_GNU_1 )) || $(( sed_version_174 == __SED_VERSION_BUSYBOX_2 )) ))" != 0 ]; then
-        replace__0_v0 "${search_172}" "\\b" "\\\\b"
-        search_172="${ret_replace0_v0}"
+    local sed_version_181="${ret_sed_version2_v0}"
+    replace__0_v0 "${search_179}" "/" "\\/"
+    search_179="${ret_replace0_v0}"
+    local output_182=""
+    if [ "$(( $(( sed_version_181 == __SED_VERSION_GNU_3 )) || $(( sed_version_181 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+        replace__0_v0 "${search_179}" "\\b" "\\\\b"
+        search_179="${ret_replace0_v0}"
     fi
-    if [ "${extended_173}" != 0 ]; then
-        if [ "$(( sed_version_174 == __SED_VERSION_GNU_1 ))" != 0 ]; then
-            replace__0_v0 "${search_172}" "\\b" "\\b"
-            search_172="${ret_replace0_v0}"
+    if [ "${extended_180}" != 0 ]; then
+        if [ "$(( sed_version_181 == __SED_VERSION_GNU_3 ))" != 0 ]; then
+            replace__0_v0 "${search_179}" "\\b" "\\b"
+            search_179="${ret_replace0_v0}"
             local command_6
-            command_6="$(sed -r -ne "/${search_172}/p" <<<"${source_171}")"
+            command_6="$(sed -r -ne "/${search_179}/p" <<<"${source_178}")"
             __status=$?
-            output_175="${command_6}"
+            output_182="${command_6}"
         else
             local command_7
-            command_7="$(sed -E -ne "/${search_172}/p" <<<"${source_171}")"
+            command_7="$(sed -E -ne "/${search_179}/p" <<<"${source_178}")"
             __status=$?
-            output_175="${command_7}"
+            output_182="${command_7}"
         fi
     else
-        if [ "$(( $(( sed_version_174 == __SED_VERSION_GNU_1 )) || $(( sed_version_174 == __SED_VERSION_BUSYBOX_2 )) ))" != 0 ]; then
-            replace__0_v0 "${search_172}" "\\|" "|"
-            search_172="${ret_replace0_v0}"
+        if [ "$(( $(( sed_version_181 == __SED_VERSION_GNU_3 )) || $(( sed_version_181 == __SED_VERSION_BUSYBOX_4 )) ))" != 0 ]; then
+            replace__0_v0 "${search_179}" "\\|" "|"
+            search_179="${ret_replace0_v0}"
         fi
         local command_8
-        command_8="$(sed -ne "/${search_172}/p" <<<"${source_171}")"
+        command_8="$(sed -ne "/${search_179}/p" <<<"${source_178}")"
         __status=$?
-        output_175="${command_8}"
+        output_182="${command_8}"
     fi
-    if [ "$([ "_${output_175}" == "_" ]; echo $?)" != 0 ]; then
+    if [ "$([ "_${output_182}" == "_" ]; echo $?)" != 0 ]; then
         ret_match_regex19_v0=1
         return 0
     fi
@@ -262,9 +260,9 @@ match_regex__19_v0() {
 
 # starts_with(text: Text, prefix: Text)
 starts_with__22_v0() {
-    local text_70="${1}"
-    local prefix_71="${2}"
-    [[ "${text_70}" == "${prefix_71}"* ]]
+    local text_77="${1}"
+    local prefix_78="${2}"
+    [[ "${text_77}" == "${prefix_78}"* ]]
     __status=$?
     ret_starts_with22_v0="$(( __status == 0 ))"
     return 0
@@ -272,8 +270,8 @@ starts_with__22_v0() {
 
 # fw_prompt(message: Text)
 fw_prompt__46_v0() {
-    local message_45="${1}"
-    printf '%s\n' "${message_45}"
+    local message_52="${1}"
+    printf '%s\n' "${message_52}"
     local command_9
     command_9="$(IFS= read -r answer && printf '%s' "$answer")"
     __status=$?
@@ -287,11 +285,11 @@ fw_prompt__46_v0() {
 
 # fw_yesno(message: Text, default_yes: Bool)
 fw_yesno__47_v0() {
-    local message_43="${1}"
-    local default_yes_44="${2}"
+    local message_50="${1}"
+    local default_yes_51="${2}"
     while :
     do
-        fw_prompt__46_v0 "${message_43}"
+        fw_prompt__46_v0 "${message_50}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_yesno47_v0=''
@@ -301,16 +299,16 @@ fw_yesno__47_v0() {
         trim__10_v0 "${ret_fw_prompt46_v0__12_39}"
         local ret_trim10_v0__12_34="${ret_trim10_v0}"
         lowercase__11_v0 "${ret_trim10_v0__12_34}"
-        local answer_49="${ret_lowercase11_v0}"
-        if [ "$([ "_${answer_49}" != "_" ]; echo $?)" != 0 ]; then
-            ret_fw_yesno47_v0="${default_yes_44}"
+        local answer_56="${ret_lowercase11_v0}"
+        if [ "$([ "_${answer_56}" != "_" ]; echo $?)" != 0 ]; then
+            ret_fw_yesno47_v0="${default_yes_51}"
             return 0
         fi
-        if [ "$(( $([ "_${answer_49}" != "_y" ]; echo $?) || $([ "_${answer_49}" != "_yes" ]; echo $?) ))" != 0 ]; then
+        if [ "$(( $([ "_${answer_56}" != "_y" ]; echo $?) || $([ "_${answer_56}" != "_yes" ]; echo $?) ))" != 0 ]; then
             ret_fw_yesno47_v0=1
             return 0
         fi
-        if [ "$(( $([ "_${answer_49}" != "_n" ]; echo $?) || $([ "_${answer_49}" != "_no" ]; echo $?) ))" != 0 ]; then
+        if [ "$(( $([ "_${answer_56}" != "_n" ]; echo $?) || $([ "_${answer_56}" != "_no" ]; echo $?) ))" != 0 ]; then
             ret_fw_yesno47_v0=0
             return 0
         fi
@@ -320,52 +318,52 @@ fw_yesno__47_v0() {
 
 # fw_address(address: Text)
 fw_address__48_v0() {
-    local address_170="${1}"
-    match_regex__19_v0 "${address_170}" "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+(/[0-9]+)?\$" 1
+    local address_177="${1}"
+    match_regex__19_v0 "${address_177}" "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+(/[0-9]+)?\$" 1
     local ret_match_regex19_v0__22_12="${ret_match_regex19_v0}"
     if [ "$(( ! ret_match_regex19_v0__22_12 ))" != 0 ]; then
         ret_fw_address48_v0=0
         return 0
     fi
-    split__4_v0 "${address_170}" "/"
-    local parts_176=("${ret_split4_v0[@]}")
-    split__4_v0 "${parts_176[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:24:30)"}" "."
+    split__4_v0 "${address_177}" "/"
+    local parts_183=("${ret_split4_v0[@]}")
+    split__4_v0 "${parts_183[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:24:30)"}" "."
     local ret_split4_v0__24_18=("${ret_split4_v0[@]}")
-    for octet_177 in "${ret_split4_v0__24_18[@]}"; do
-        match_regex__19_v0 "${octet_177}" "^(0|[1-9][0-9]{0,2})\$" 1
+    for octet_184 in "${ret_split4_v0__24_18[@]}"; do
+        match_regex__19_v0 "${octet_184}" "^(0|[1-9][0-9]{0,2})\$" 1
         local ret_match_regex19_v0__25_16="${ret_match_regex19_v0}"
         if [ "$(( ! ret_match_regex19_v0__25_16 ))" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
-        parse_int__13_v0 "${octet_177}"
+        parse_int__13_v0 "${octet_184}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
-        local value_179="${ret_parse_int13_v0}"
-        if [ "$(( $(( value_179 < 0 )) || $(( value_179 > 255 )) ))" != 0 ]; then
+        local value_186="${ret_parse_int13_v0}"
+        if [ "$(( $(( value_186 < 0 )) || $(( value_186 > 255 )) ))" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
     done
-    local __length_12=("${parts_176[@]}")
+    local __length_12=("${parts_183[@]}")
     if [ "$(( ${#__length_12[@]} == 2 ))" != 0 ]; then
-        match_regex__19_v0 "${parts_176[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:30:34)"}" "^(0|[1-9][0-9]?)\$" 1
+        match_regex__19_v0 "${parts_183[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:30:34)"}" "^(0|[1-9][0-9]?)\$" 1
         local ret_match_regex19_v0__30_16="${ret_match_regex19_v0}"
         if [ "$(( ! ret_match_regex19_v0__30_16 ))" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
-        parse_int__13_v0 "${parts_176[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:31:40)"}"
+        parse_int__13_v0 "${parts_183[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:31:40)"}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
-        local prefix_180="${ret_parse_int13_v0}"
-        if [ "$(( $(( prefix_180 < 0 )) || $(( prefix_180 > 32 )) ))" != 0 ]; then
+        local prefix_187="${ret_parse_int13_v0}"
+        if [ "$(( $(( prefix_187 < 0 )) || $(( prefix_187 > 32 )) ))" != 0 ]; then
             ret_fw_address48_v0=0
             return 0
         fi
@@ -376,11 +374,11 @@ fw_address__48_v0() {
 
 # fw_addresses(message: Text, required: Bool)
 fw_addresses__49_v0() {
-    local message_164="${1}"
-    local required_165="${2}"
+    local message_171="${1}"
+    local required_172="${2}"
     while :
     do
-        fw_prompt__46_v0 "${message_164}"
+        fw_prompt__46_v0 "${message_171}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_addresses49_v0=()
@@ -388,23 +386,23 @@ fw_addresses__49_v0() {
         fi
         local ret_fw_prompt46_v0__39_39="${ret_fw_prompt46_v0}"
         split_words__6_v0 "${ret_fw_prompt46_v0__39_39}"
-        local addresses_167=("${ret_split_words6_v0[@]}")
-        local valid_168=1
-        local __length_13=("${addresses_167[@]}")
-        if [ "$(( required_165 && $(( ${#__length_13[@]} == 0 )) ))" != 0 ]; then
+        local addresses_174=("${ret_split_words6_v0[@]}")
+        local valid_175=1
+        local __length_13=("${addresses_174[@]}")
+        if [ "$(( required_172 && $(( ${#__length_13[@]} == 0 )) ))" != 0 ]; then
             echo "At least one IPv4 address is required."
-            valid_168=0
+            valid_175=0
         fi
-        for address_169 in "${addresses_167[@]}"; do
-            fw_address__48_v0 "${address_169}"
+        for address_176 in "${addresses_174[@]}"; do
+            fw_address__48_v0 "${address_176}"
             local ret_fw_address48_v0__46_20="${ret_fw_address48_v0}"
             if [ "$(( ! ret_fw_address48_v0__46_20 ))" != 0 ]; then
-                echo "Invalid IPv4 address/subnet: ${address_169}. Use decimal octets 0-255 and a prefix 0-32, without leading zeros."
-                valid_168=0
+                echo "Invalid IPv4 address/subnet: ${address_176}. Use decimal octets 0-255 and a prefix 0-32, without leading zeros."
+                valid_175=0
             fi
         done
-        if [ "${valid_168}" != 0 ]; then
-            ret_fw_addresses49_v0=("${addresses_167[@]}")
+        if [ "${valid_175}" != 0 ]; then
+            ret_fw_addresses49_v0=("${addresses_174[@]}")
             return 0
         fi
         echo "Please enter the address list again."
@@ -413,41 +411,41 @@ fw_addresses__49_v0() {
 
 # fw_port_number(port: Text)
 fw_port_number__50_v0() {
-    local port_272="${1}"
-    match_regex__19_v0 "${port_272}" "^[0-9]{1,5}\$" 1
+    local port_279="${1}"
+    match_regex__19_v0 "${port_279}" "^[0-9]{1,5}\$" 1
     local ret_match_regex19_v0__58_12="${ret_match_regex19_v0}"
     if [ "$(( ! ret_match_regex19_v0__58_12 ))" != 0 ]; then
         ret_fw_port_number50_v0=''
         return 1
     fi
-    replace_regex__3_v0 "${port_272}" "^0+" "" 1
-    local decimal_273="${ret_replace_regex3_v0}"
-    if [ "$([ "_${decimal_273}" != "_" ]; echo $?)" != 0 ]; then
-        decimal_273="0"
+    replace_regex__3_v0 "${port_279}" "^0+" "" 1
+    local decimal_280="${ret_replace_regex3_v0}"
+    if [ "$([ "_${decimal_280}" != "_" ]; echo $?)" != 0 ]; then
+        decimal_280="0"
     fi
-    parse_int__13_v0 "${decimal_273}"
+    parse_int__13_v0 "${decimal_280}"
     __status=$?
     if [ "${__status}" != 0 ]; then
         ret_fw_port_number50_v0=''
         return "${__status}"
     fi
-    local value_274="${ret_parse_int13_v0}"
-    if [ "$(( value_274 > 65535 ))" != 0 ]; then
+    local value_281="${ret_parse_int13_v0}"
+    if [ "$(( value_281 > 65535 ))" != 0 ]; then
         ret_fw_port_number50_v0=''
         return 1
     fi
-    ret_fw_port_number50_v0="${value_274}"
+    ret_fw_port_number50_v0="${value_281}"
     return 0
 }
 
 # fw_port_value(port: Text, proto: Text)
 fw_port_value__51_v0() {
-    local port_270="${1}"
-    local proto_271="${2}"
-    match_regex__19_v0 "${port_270}" "^[0-9]+\$" 1
+    local port_277="${1}"
+    local proto_278="${2}"
+    match_regex__19_v0 "${port_277}" "^[0-9]+\$" 1
     local ret_match_regex19_v0__68_8="${ret_match_regex19_v0}"
     if [ "${ret_match_regex19_v0__68_8}" != 0 ]; then
-        fw_port_number__50_v0 "${port_270}"
+        fw_port_number__50_v0 "${port_277}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_port_value51_v0=''
@@ -456,39 +454,39 @@ fw_port_value__51_v0() {
         ret_fw_port_value51_v0="${ret_fw_port_number50_v0}"
         return 0
     fi
-    match_regex__19_v0 "${port_270}" "^[a-zA-Z][a-zA-Z0-9_-]*\$" 1
+    match_regex__19_v0 "${port_277}" "^[a-zA-Z][a-zA-Z0-9_-]*\$" 1
     local ret_match_regex19_v0__69_12="${ret_match_regex19_v0}"
     if [ "$(( ! ret_match_regex19_v0__69_12 ))" != 0 ]; then
         ret_fw_port_value51_v0=''
         return 1
     fi
     local command_16
-    command_16="$(getent services "${port_270}/${proto_271}")"
+    command_16="$(getent services "${port_277}/${proto_278}")"
     __status=$?
     if [ "${__status}" != 0 ]; then
         ret_fw_port_value51_v0=''
         return "${__status}"
     fi
-    local entry_275="${command_16}"
-    split_words__6_v0 "${entry_275}"
-    local fields_276=("${ret_split_words6_v0[@]}")
-    local __length_17=("${fields_276[@]}")
+    local entry_282="${command_16}"
+    split_words__6_v0 "${entry_282}"
+    local fields_283=("${ret_split_words6_v0[@]}")
+    local __length_17=("${fields_283[@]}")
     if [ "$(( ${#__length_17[@]} < 2 ))" != 0 ]; then
         ret_fw_port_value51_v0=''
         return 1
     fi
-    split__4_v0 "${fields_276[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:73:34)"}" "/"
-    local service_277=("${ret_split4_v0[@]}")
-    local __length_18=("${service_277[@]}")
+    split__4_v0 "${fields_283[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:73:34)"}" "/"
+    local service_284=("${ret_split4_v0[@]}")
+    local __length_18=("${service_284[@]}")
     if [ "$(( ${#__length_18[@]} != 2 ))" != 0 ]; then
         ret_fw_port_value51_v0=''
         return 1
     fi
-    if [ "$([ "_${service_277[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:75:16)"}" == "_${proto_271}" ]; echo $?)" != 0 ]; then
+    if [ "$([ "_${service_284[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:75:16)"}" == "_${proto_278}" ]; echo $?)" != 0 ]; then
         ret_fw_port_value51_v0=''
         return 1
     fi
-    fw_port_number__50_v0 "${service_277[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:76:35)"}"
+    fw_port_number__50_v0 "${service_284[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:76:35)"}"
     __status=$?
     if [ "${__status}" != 0 ]; then
         ret_fw_port_value51_v0=''
@@ -500,37 +498,37 @@ fw_port_value__51_v0() {
 
 # fw_port_valid(port: Text, proto: Text)
 fw_port_valid__52_v0() {
-    local port_267="${1}"
-    local proto_268="${2}"
-    if [ "$(( $([ "_${proto_268}" == "_tcp" ]; echo $?) && $([ "_${proto_268}" == "_udp" ]; echo $?) ))" != 0 ]; then
+    local port_274="${1}"
+    local proto_275="${2}"
+    if [ "$(( $([ "_${proto_275}" == "_tcp" ]; echo $?) && $([ "_${proto_275}" == "_udp" ]; echo $?) ))" != 0 ]; then
         ret_fw_port_valid52_v0=0
         return 0
     fi
-    match_regex__19_v0 "${port_267}" "^[a-zA-Z0-9][a-zA-Z0-9_-]*(:[a-zA-Z0-9][a-zA-Z0-9_-]*)?\$" 1
+    match_regex__19_v0 "${port_274}" "^[a-zA-Z0-9][a-zA-Z0-9_-]*(:[a-zA-Z0-9][a-zA-Z0-9_-]*)?\$" 1
     local ret_match_regex19_v0__82_12="${ret_match_regex19_v0}"
     if [ "$(( ! ret_match_regex19_v0__82_12 ))" != 0 ]; then
         ret_fw_port_valid52_v0=0
         return 0
     fi
-    split__4_v0 "${port_267}" ":"
-    local endpoints_269=("${ret_split4_v0[@]}")
-    fw_port_value__51_v0 "${endpoints_269[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:84:43)"}" "${proto_268}"
+    split__4_v0 "${port_274}" ":"
+    local endpoints_276=("${ret_split4_v0[@]}")
+    fw_port_value__51_v0 "${endpoints_276[0]?"Index out of bounds (at src/modules/../utils/firewall.ab:84:43)"}" "${proto_275}"
     __status=$?
     if [ "${__status}" != 0 ]; then
         ret_fw_port_valid52_v0=0
         return 0
     fi
-    local first_278="${ret_fw_port_value51_v0}"
-    local __length_19=("${endpoints_269[@]}")
+    local first_285="${ret_fw_port_value51_v0}"
+    local __length_19=("${endpoints_276[@]}")
     if [ "$(( ${#__length_19[@]} == 2 ))" != 0 ]; then
-        fw_port_value__51_v0 "${endpoints_269[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:86:46)"}" "${proto_268}"
+        fw_port_value__51_v0 "${endpoints_276[1]?"Index out of bounds (at src/modules/../utils/firewall.ab:86:46)"}" "${proto_275}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_port_valid52_v0=0
             return 0
         fi
-        local last_279="${ret_fw_port_value51_v0}"
-        if [ "$(( first_278 > last_279 ))" != 0 ]; then
+        local last_286="${ret_fw_port_value51_v0}"
+        if [ "$(( first_285 > last_286 ))" != 0 ]; then
             ret_fw_port_valid52_v0=0
             return 0
         fi
@@ -541,82 +539,82 @@ fw_port_valid__52_v0() {
 
 # fw_port_rule(chain: Text, proto: Text, port: Text, address: Text, label: Text)
 fw_port_rule__53_v0() {
-    local chain_262="${1}"
-    local proto_263="${2}"
-    local port_264="${3}"
-    local address_265="${4}"
-    local label_266="${5}"
-    if [ "$(( $([ "_${chain_262}" == "_INPUT" ]; echo $?) && $([ "_${chain_262}" == "_OUTPUT" ]; echo $?) ))" != 0 ]; then
+    local chain_269="${1}"
+    local proto_270="${2}"
+    local port_271="${3}"
+    local address_272="${4}"
+    local label_273="${5}"
+    if [ "$(( $([ "_${chain_269}" == "_INPUT" ]; echo $?) && $([ "_${chain_269}" == "_OUTPUT" ]; echo $?) ))" != 0 ]; then
         ret_fw_port_rule53_v0=''
         return 1
     fi
-    if [ "$(( $([ "_${proto_263}" == "_tcp" ]; echo $?) && $([ "_${proto_263}" == "_udp" ]; echo $?) ))" != 0 ]; then
+    if [ "$(( $([ "_${proto_270}" == "_tcp" ]; echo $?) && $([ "_${proto_270}" == "_udp" ]; echo $?) ))" != 0 ]; then
         ret_fw_port_rule53_v0=''
         return 1
     fi
-    fw_port_valid__52_v0 "${port_264}" "${proto_263}"
+    fw_port_valid__52_v0 "${port_271}" "${proto_270}"
     local ret_fw_port_valid52_v0__95_12="${ret_fw_port_valid52_v0}"
     if [ "$(( ! ret_fw_port_valid52_v0__95_12 ))" != 0 ]; then
         ret_fw_port_rule53_v0=''
         return 1
     fi
-    local normalized_280=""
-    split__4_v0 "${port_264}" ":"
+    local normalized_287=""
+    split__4_v0 "${port_271}" ":"
     local ret_split4_v0__97_21=("${ret_split4_v0[@]}")
-    for endpoint_281 in "${ret_split4_v0__97_21[@]}"; do
-        if [ "$([ "_${normalized_280}" == "_" ]; echo $?)" != 0 ]; then
-            normalized_280+=":"
+    for endpoint_288 in "${ret_split4_v0__97_21[@]}"; do
+        if [ "$([ "_${normalized_287}" == "_" ]; echo $?)" != 0 ]; then
+            normalized_287+=":"
         fi
-        match_regex__19_v0 "${endpoint_281}" "^[0-9]+\$" 1
+        match_regex__19_v0 "${endpoint_288}" "^[0-9]+\$" 1
         local ret_match_regex19_v0__99_12="${ret_match_regex19_v0}"
         if [ "${ret_match_regex19_v0__99_12}" != 0 ]; then
-            fw_port_number__50_v0 "${endpoint_281}"
+            fw_port_number__50_v0 "${endpoint_288}"
             __status=$?
             if [ "${__status}" != 0 ]; then
                 ret_fw_port_rule53_v0=''
                 return "${__status}"
             fi
-            local number_282="${ret_fw_port_number50_v0}"
-            normalized_280+="${number_282}"
+            local number_289="${ret_fw_port_number50_v0}"
+            normalized_287+="${number_289}"
         else
-            normalized_280+="${endpoint_281}"
+            normalized_287+="${endpoint_288}"
         fi
     done
-    local scope_283=""
-    if [ "$([ "_${address_265}" == "_" ]; echo $?)" != 0 ]; then
-        fw_address__48_v0 "${address_265}"
+    local scope_290=""
+    if [ "$([ "_${address_272}" == "_" ]; echo $?)" != 0 ]; then
+        fw_address__48_v0 "${address_272}"
         local ret_fw_address48_v0__106_16="${ret_fw_address48_v0}"
         if [ "$(( ! ret_fw_address48_v0__106_16 ))" != 0 ]; then
             ret_fw_port_rule53_v0=''
             return 1
         fi
-        if [ "$([ "_${chain_262}" != "_INPUT" ]; echo $?)" != 0 ]; then
-            scope_283=" -s ""${address_265}"
+        if [ "$([ "_${chain_269}" != "_INPUT" ]; echo $?)" != 0 ]; then
+            scope_290=" -s ""${address_272}"
         else
-            scope_283=" -d ""${address_265}"
+            scope_290=" -d ""${address_272}"
         fi
     fi
-    match_regex__19_v0 "${label_266}" "^[a-zA-Z0-9 /_-]+\$" 1
+    match_regex__19_v0 "${label_273}" "^[a-zA-Z0-9 /_-]+\$" 1
     local ret_match_regex19_v0__110_12="${ret_match_regex19_v0}"
     if [ "$(( ! ret_match_regex19_v0__110_12 ))" != 0 ]; then
         ret_fw_port_rule53_v0=''
         return 1
     fi
-    ret_fw_port_rule53_v0="-A ${chain_262} -p ${proto_263} --dport ${normalized_280}${scope_283} -m comment --comment \"${label_266}\" -j ACCEPT
+    ret_fw_port_rule53_v0="-A ${chain_269} -p ${proto_270} --dport ${normalized_287}${scope_290} -m comment --comment \"${label_273}\" -j ACCEPT
 "
     return 0
 }
 
 # fw_ports(chain: Text, proto: Text, address: Text)
 fw_ports__54_v0() {
-    local chain_299="${1}"
-    local proto_300="${2}"
-    local address_301="${3}"
+    local chain_306="${1}"
+    local proto_307="${2}"
+    local address_308="${3}"
     while :
     do
-        local rules_302=""
-        local valid_303=1
-        fw_prompt__46_v0 "Space-separated ${chain_299} ${proto_300} ports/services (blank for none), peer '${address_301}':"
+        local rules_309=""
+        local valid_310=1
+        fw_prompt__46_v0 "Space-separated ${chain_306} ${proto_307} ports/services (blank for none), peer '${address_308}':"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_fw_ports54_v0=''
@@ -624,25 +622,25 @@ fw_ports__54_v0() {
         fi
         local ret_fw_prompt46_v0__118_35="${ret_fw_prompt46_v0}"
         split_words__6_v0 "${ret_fw_prompt46_v0__118_35}"
-        local ports_304=("${ret_split_words6_v0[@]}")
-        for port_305 in "${ports_304[@]}"; do
-            fw_port_valid__52_v0 "${port_305}" "${proto_300}"
+        local ports_311=("${ret_split_words6_v0[@]}")
+        for port_312 in "${ports_311[@]}"; do
+            fw_port_valid__52_v0 "${port_312}" "${proto_307}"
             local ret_fw_port_valid52_v0__120_16="${ret_fw_port_valid52_v0}"
             if [ "${ret_fw_port_valid52_v0__120_16}" != 0 ]; then
-                fw_port_rule__53_v0 "${chain_299}" "${proto_300}" "${port_305}" "${address_301}" "custom"
+                fw_port_rule__53_v0 "${chain_306}" "${proto_307}" "${port_312}" "${address_308}" "custom"
                 __status=$?
                 if [ "${__status}" != 0 ]; then
                     ret_fw_ports54_v0=''
                     return "${__status}"
                 fi
-                rules_302+="${ret_fw_port_rule53_v0}"
+                rules_309+="${ret_fw_port_rule53_v0}"
             else
-                echo "Invalid ${proto_300} port/service or range: ${port_305}. Use ports 0-65535, known ${proto_300} service names, or ordered start:end ranges."
-                valid_303=0
+                echo "Invalid ${proto_307} port/service or range: ${port_312}. Use ports 0-65535, known ${proto_307} service names, or ordered start:end ranges."
+                valid_310=0
             fi
         done
-        if [ "${valid_303}" != 0 ]; then
-            ret_fw_ports54_v0="${rules_302}"
+        if [ "${valid_310}" != 0 ]; then
+            ret_fw_ports54_v0="${rules_309}"
             return 0
         fi
         echo "Please enter the full port list again."
@@ -651,99 +649,153 @@ fw_ports__54_v0() {
 
 # fw_require_tools()
 fw_require_tools__55_v0() {
-    local tools_17=("iptables" "iptables-save" "iptables-restore" "iptables-apply" "getent" "sysctl")
-    local missing_18=0
-    for tool_19 in "${tools_17[@]}"; do
-        command -v "${tool_19}" > /dev/null
+    local tools_21=("iptables" "iptables-save" "iptables-restore" "iptables-apply" "getent" "sysctl")
+    local missing_22=0
+    for tool_23 in "${tools_21[@]}"; do
+        command -v "${tool_23}" > /dev/null
         __status=$?
         if [ "${__status}" != 0 ]; then
-            missing_18=1
+            missing_22=1
         fi
     done
-    local manager_20=""
-    command -v apt-get > /dev/null
+    local manager_24=""
+    command -v apk > /dev/null
     __status=$?
     if [ "${__status}" = 0 ]; then
-        manager_20="apt-get"
+        manager_24="apk"
     fi
-    if [ "$([ "_${manager_20}" != "_" ]; echo $?)" != 0 ]; then
+    if [ "$([ "_${manager_24}" != "_" ]; echo $?)" != 0 ]; then
+        command -v apt-get > /dev/null
+        __status=$?
+        if [ "${__status}" = 0 ]; then
+            manager_24="apt-get"
+        fi
+    fi
+    if [ "$([ "_${manager_24}" != "_" ]; echo $?)" != 0 ]; then
         command -v apt > /dev/null
         __status=$?
         if [ "${__status}" = 0 ]; then
-            manager_20="apt"
+            manager_24="apt"
         fi
     fi
-    if [ "$([ "_${manager_20}" != "_" ]; echo $?)" != 0 ]; then
+    if [ "$([ "_${manager_24}" != "_" ]; echo $?)" != 0 ]; then
         command -v dnf > /dev/null
         __status=$?
         if [ "${__status}" = 0 ]; then
-            manager_20="dnf"
+            manager_24="dnf"
         fi
     fi
-    if [ "$([ "_${manager_20}" != "_" ]; echo $?)" != 0 ]; then
-        echo "Cannot ensure firewall dependencies: apt/apt-get or dnf is required. Automatic installation is unsupported on this system."
+    if [ "$([ "_${manager_24}" != "_" ]; echo $?)" != 0 ]; then
+        echo "Cannot ensure firewall dependencies: apk, apt/apt-get or dnf is required. Automatic installation is unsupported on this system."
         ret_fw_require_tools55_v0=''
         return 1
     fi
-    local persistent_21=0
-    if [ "$([ "_${manager_20}" != "_dnf" ]; echo $?)" != 0 ]; then
+    local persistent_25=0
+    if [ "$([ "_${manager_24}" != "_apk" ]; echo $?)" != 0 ]; then
+        local array_29=("rc-service" "rc-update")
+        for tool_26 in "${array_29[@]}"; do
+            command -v "${tool_26}" > /dev/null
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                echo "Required OpenRC command missing: ${tool_26}. Run fastfw on an Alpine system with OpenRC."
+                ret_fw_require_tools55_v0=''
+                return 1
+            fi
+        done
+        apk info -e iptables iptables-openrc > /dev/null 2>/dev/null
+        __status=$?
+        if [ "${__status}" = 0 ]; then
+            persistent_25=1
+        fi
+    fi
+    if [ "$([ "_${manager_24}" != "_dnf" ]; echo $?)" != 0 ]; then
         rpm -q iptables-services > /dev/null 2>/dev/null
         __status=$?
         if [ "${__status}" = 0 ]; then
-            persistent_21=1
+            persistent_25=1
         fi
-    else
-        local query_status_22=0
-        local command_27
-        command_27="$(dpkg-query -W -f='${Status}' iptables-persistent 2>/dev/null)"
+    fi
+    if [ "$(( $([ "_${manager_24}" == "_apk" ]; echo $?) && $([ "_${manager_24}" == "_dnf" ]; echo $?) ))" != 0 ]; then
+        local query_status_27=0
+        local command_30
+        command_30="$(dpkg-query -W -f='${Status}' iptables-persistent 2>/dev/null)"
         __status=$?
         if [ "${__status}" != 0 ]; then
-        code_23="${__status}"
-            query_status_22="${code_23}"
+        code_28="${__status}"
+            query_status_27="${code_28}"
         fi
-        local package_status_24="${command_27}"
-        persistent_21="$(( $(( query_status_22 == 0 )) && $([ "_${package_status_24}" != "_install ok installed" ]; echo $?) ))"
+        local package_status_29="${command_30}"
+        persistent_25="$(( $(( query_status_27 == 0 )) && $([ "_${package_status_29}" != "_install ok installed" ]; echo $?) ))"
     fi
-    if [ "$(( missing_18 || $(( ! persistent_21 )) ))" != 0 ]; then
-        echo "Installing firewall dependencies with ${manager_20}."
-        if [ "$([ "_${manager_20}" != "_dnf" ]; echo $?)" != 0 ]; then
+    if [ "$(( missing_22 || $(( ! persistent_25 )) ))" != 0 ]; then
+        echo "Installing firewall dependencies with ${manager_24}."
+        if [ "$([ "_${manager_24}" != "_apk" ]; echo $?)" != 0 ]; then
+            apk add iptables iptables-openrc
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+            code_30="${__status}"
+                echo "Firewall dependency installation failed with apk (exit ${code_30}). Check repositories, package availability, and connectivity, then retry."
+                ret_fw_require_tools55_v0=''
+                return "${code_30}"
+            fi
+        fi
+        if [ "$([ "_${manager_24}" != "_dnf" ]; echo $?)" != 0 ]; then
             dnf -y install iptables iptables-utils iptables-services procps-ng glibc-common
             __status=$?
             if [ "${__status}" != 0 ]; then
-            code_25="${__status}"
-                echo "Firewall dependency installation failed with dnf (exit ${code_25}). Check repositories, package availability, and connectivity, then retry."
+            code_31="${__status}"
+                echo "Firewall dependency installation failed with dnf (exit ${code_31}). Check repositories, package availability, and connectivity, then retry."
                 ret_fw_require_tools55_v0=''
-                return "${code_25}"
+                return "${code_31}"
             fi
-        else
-            "${manager_20}" -o APT::Update::Error-Mode=any update
+        fi
+        if [ "$(( $([ "_${manager_24}" == "_apk" ]; echo $?) && $([ "_${manager_24}" == "_dnf" ]; echo $?) ))" != 0 ]; then
+            "${manager_24}" -o APT::Update::Error-Mode=any update
             __status=$?
             if [ "${__status}" != 0 ]; then
-            code_26="${__status}"
-                echo "Firewall package index update failed with ${manager_20} (exit ${code_26}). Check repositories and connectivity, then retry."
+            code_32="${__status}"
+                echo "Firewall package index update failed with ${manager_24} (exit ${code_32}). Check repositories and connectivity, then retry."
                 ret_fw_require_tools55_v0=''
-                return "${code_26}"
+                return "${code_32}"
             fi
-            env DEBIAN_FRONTEND=noninteractive "${manager_20}" -y install iptables iptables-persistent procps libc-bin
+            env DEBIAN_FRONTEND=noninteractive "${manager_24}" -y install iptables iptables-persistent procps libc-bin
             __status=$?
             if [ "${__status}" != 0 ]; then
-            code_27="${__status}"
-                echo "Firewall dependency installation failed with ${manager_20} (exit ${code_27}). Check repositories, package availability, and connectivity, then retry."
+            code_33="${__status}"
+                echo "Firewall dependency installation failed with ${manager_24} (exit ${code_33}). Check repositories, package availability, and connectivity, then retry."
                 ret_fw_require_tools55_v0=''
-                return "${code_27}"
+                return "${code_33}"
             fi
         fi
     fi
-    for tool_28 in "${tools_17[@]}"; do
-        command -v "${tool_28}" > /dev/null
+    for tool_34 in "${tools_21[@]}"; do
+        command -v "${tool_34}" > /dev/null
         __status=$?
         if [ "${__status}" != 0 ]; then
-            echo "Required command still missing: ${tool_28}. Check the installed firewall packages before retrying."
+            echo "Required command still missing: ${tool_34}. Check the installed firewall packages before retrying."
             ret_fw_require_tools55_v0=''
             return 1
         fi
     done
-    if [ "$([ "_${manager_20}" != "_dnf" ]; echo $?)" != 0 ]; then
+    if [ "$([ "_${manager_24}" != "_apk" ]; echo $?)" != 0 ]; then
+        apk info -e iptables iptables-openrc > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            echo "Required firewall packages still missing: iptables or iptables-openrc."
+            ret_fw_require_tools55_v0=''
+            return 1
+        fi
+        rc-service --exists iptables
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            echo "Required OpenRC service missing: iptables."
+            ret_fw_require_tools55_v0=''
+            return 1
+        fi
+        ret_fw_require_tools55_v0="${manager_24}"
+        return 0
+    fi
+    if [ "$([ "_${manager_24}" != "_dnf" ]; echo $?)" != 0 ]; then
         rpm -q iptables-services > /dev/null
         __status=$?
         if [ "${__status}" != 0 ]; then
@@ -752,30 +804,32 @@ fw_require_tools__55_v0() {
             return 1
         fi
     else
-        local command_30
-        command_30="$(dpkg-query -W -f='${Status}' iptables-persistent)"
+        local command_33
+        command_33="$(dpkg-query -W -f='${Status}' iptables-persistent)"
         __status=$?
         if [ "${__status}" != 0 ]; then
             echo "Required persistence package still missing: iptables-persistent."
             ret_fw_require_tools55_v0=''
             return 1
         fi
-        local package_status_29="${command_30}"
-        if [ "$([ "_${package_status_29}" == "_install ok installed" ]; echo $?)" != 0 ]; then
+        local package_status_35="${command_33}"
+        if [ "$([ "_${package_status_35}" == "_install ok installed" ]; echo $?)" != 0 ]; then
             echo "Required persistence package is not fully installed: iptables-persistent."
             ret_fw_require_tools55_v0=''
             return 1
         fi
     fi
+    ret_fw_require_tools55_v0="${manager_24}"
+    return 0
 }
 
-command_32="$(id -u)"
+command_36="$(id -u)"
 __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-uid_3="${command_32}"
-if [ "$([ "_${uid_3}" == "_0" ]; echo $?)" != 0 ]; then
+uid_5="${command_36}"
+if [ "$([ "_${uid_5}" == "_0" ]; echo $?)" != 0 ]; then
     echo "Please run with sudo or as root."
     exit 1
 fi
@@ -784,19 +838,20 @@ __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-ufw_active_30=0
-firewalld_active_31=0
+manager_36="${ret_fw_require_tools55_v0}"
+ufw_active_37=0
+firewalld_active_38=0
 command -v ufw > /dev/null && ufw status | grep -q '^Status: active' 2>/dev/null
 __status=$?
 if [ "${__status}" = 0 ]; then
-    ufw_active_30=1
+    ufw_active_37=1
 fi
 command -v systemctl > /dev/null && systemctl is-active --quiet firewalld 2>/dev/null
 __status=$?
 if [ "${__status}" = 0 ]; then
-    firewalld_active_31=1
+    firewalld_active_38=1
 fi
-if [ "$(( ufw_active_30 || firewalld_active_31 ))" != 0 ]; then
+if [ "$(( ufw_active_37 || firewalld_active_38 ))" != 0 ]; then
     fw_yesno__47_v0 "Disable active UFW/firewalld? This is not reverted if rule application fails. (y/N)" 0
     __status=$?
     if [ "${__status}" != 0 ]; then
@@ -807,13 +862,13 @@ if [ "$(( ufw_active_30 || firewalld_active_31 ))" != 0 ]; then
         echo "Aborted: active firewall managers must be disabled before continuing."
         exit 1
     fi
-    if [ "${ufw_active_30}" != 0 ]; then
+    if [ "${ufw_active_37}" != 0 ]; then
         ufw disable
         __status=$?
         if [ "${__status}" != 0 ]; then
-        code_50="${__status}"
+        code_57="${__status}"
             echo "Could not disable UFW. Aborting; check its status before retrying."
-            exit "${code_50}"
+            exit "${code_57}"
         fi
         ufw status | grep -q '^Status: inactive' 2>/dev/null
         __status=$?
@@ -822,13 +877,13 @@ if [ "$(( ufw_active_30 || firewalld_active_31 ))" != 0 ]; then
             exit 1
         fi
     fi
-    if [ "${firewalld_active_31}" != 0 ]; then
+    if [ "${firewalld_active_38}" != 0 ]; then
         systemctl disable --now firewalld
         __status=$?
         if [ "${__status}" != 0 ]; then
-        code_51="${__status}"
+        code_58="${__status}"
             echo "Could not stop and disable firewalld. Aborting; check its status before retrying."
-            exit "${code_51}"
+            exit "${code_58}"
         fi
         systemctl is-active --quiet firewalld 2>/dev/null
         __status=$?
@@ -839,36 +894,36 @@ if [ "$(( ufw_active_30 || firewalld_active_31 ))" != 0 ]; then
     fi
 fi
 echo "Configuring IPv4 only."
-command_33="$(iptables-save -t filter)"
+command_37="$(iptables-save -t filter)"
 __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-original_52="${command_33}"
-declarations_53="*filter
+original_59="${command_37}"
+declarations_60="*filter
 "
-existing_54=""
-chain_count_55=0
-split_lines__5_v0 "${original_52}"
+existing_61=""
+chain_count_62=0
+split_lines__5_v0 "${original_59}"
 ret_split_lines5_v0__61_17=("${ret_split_lines5_v0[@]}")
-for line_67 in "${ret_split_lines5_v0__61_17[@]}"; do
-    starts_with__22_v0 "${line_67}" ":"
+for line_74 in "${ret_split_lines5_v0__61_17[@]}"; do
+    starts_with__22_v0 "${line_74}" ":"
     ret_starts_with22_v0__62_12="${ret_starts_with22_v0}"
     if [ "${ret_starts_with22_v0__62_12}" != 0 ]; then
-        replace_regex__3_v0 "${line_67}" "^:(INPUT|OUTPUT|FORWARD) [A-Z]+" ":\\1 DROP" 1
+        replace_regex__3_v0 "${line_74}" "^:(INPUT|OUTPUT|FORWARD) [A-Z]+" ":\\1 DROP" 1
         ret_replace_regex3_v0__63_29="${ret_replace_regex3_v0}"
-        declarations_53+="${ret_replace_regex3_v0__63_29}""
+        declarations_60+="${ret_replace_regex3_v0__63_29}""
 "
-        chain_count_55="$(( chain_count_55 + 1 ))"
+        chain_count_62="$(( chain_count_62 + 1 ))"
     fi
-    starts_with__22_v0 "${line_67}" "-A "
+    starts_with__22_v0 "${line_74}" "-A "
     ret_starts_with22_v0__66_12="${ret_starts_with22_v0}"
     if [ "${ret_starts_with22_v0__66_12}" != 0 ]; then
-        existing_54+="${line_67}""
+        existing_61+="${line_74}""
 "
     fi
 done
-if [ "$(( $([ "_${existing_54}" == "_" ]; echo $?) || $(( chain_count_55 > 3 )) ))" != 0 ]; then
+if [ "$(( $([ "_${existing_61}" == "_" ]; echo $?) || $(( chain_count_62 > 3 )) ))" != 0 ]; then
     fw_yesno__47_v0 "It looks like there are already some firewall rules. Do you want to remove them? (y/N)" 0
     __status=$?
     if [ "${__status}" != 0 ]; then
@@ -876,21 +931,21 @@ if [ "$(( $([ "_${existing_54}" == "_" ]; echo $?) || $(( chain_count_55 > 3 )) 
     fi
     ret_fw_yesno47_v0__71_12="${ret_fw_yesno47_v0}"
     if [ "${ret_fw_yesno47_v0__71_12}" != 0 ]; then
-        existing_54=""
+        existing_61=""
     fi
 fi
-rules_106="${existing_54}"
-rules_106+="-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment established -j ACCEPT
+rules_113="${existing_61}"
+rules_113+="-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment established -j ACCEPT
 "
-rules_106+="-A OUTPUT -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment established -j ACCEPT
+rules_113+="-A OUTPUT -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment established -j ACCEPT
 "
-rules_106+="-A INPUT -i lo -m comment --comment loopback -j ACCEPT
+rules_113+="-A INPUT -i lo -m comment --comment loopback -j ACCEPT
 "
-rules_106+="-A OUTPUT -o lo -m comment --comment loopback -j ACCEPT
+rules_113+="-A OUTPUT -o lo -m comment --comment loopback -j ACCEPT
 "
-rules_106+="-A INPUT -p icmp --icmp-type echo-request -m comment --comment ping -j ACCEPT
+rules_113+="-A INPUT -p icmp --icmp-type echo-request -m comment --comment ping -j ACCEPT
 "
-rules_106+="-A OUTPUT -p icmp --icmp-type echo-reply -m comment --comment ping -j ACCEPT
+rules_113+="-A OUTPUT -p icmp --icmp-type echo-reply -m comment --comment ping -j ACCEPT
 "
 fw_yesno__47_v0 "Allow traffic to Splunk? (Y/n)" 1
 __status=$?
@@ -905,13 +960,13 @@ if [ "${ret_fw_yesno47_v0__89_8}" != 0 ]; then
         exit "${__status}"
     fi
     ret_fw_addresses49_v0__90_24=("${ret_fw_addresses49_v0[@]}")
-    for address_181 in "${ret_fw_addresses49_v0__90_24[@]}"; do
-        fw_port_rule__53_v0 "OUTPUT" "tcp" "9997" "${address_181}" "Splunk"
+    for address_188 in "${ret_fw_addresses49_v0__90_24[@]}"; do
+        fw_port_rule__53_v0 "OUTPUT" "tcp" "9997" "${address_188}" "Splunk"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_port_rule53_v0}"
+        rules_113+="${ret_fw_port_rule53_v0}"
     done
 fi
 fw_yesno__47_v0 "Allow traffic to a syslog server? (y/N)" 0
@@ -927,15 +982,15 @@ if [ "${ret_fw_yesno47_v0__95_8}" != 0 ]; then
         exit "${__status}"
     fi
     ret_fw_addresses49_v0__96_24=("${ret_fw_addresses49_v0[@]}")
-    for address_284 in "${ret_fw_addresses49_v0__96_24[@]}"; do
-        array_42=("tcp" "udp")
-        for proto_285 in "${array_42[@]}"; do
-            fw_port_rule__53_v0 "OUTPUT" "${proto_285}" "514" "${address_284}" "syslog"
+    for address_291 in "${ret_fw_addresses49_v0__96_24[@]}"; do
+        array_46=("tcp" "udp")
+        for proto_292 in "${array_46[@]}"; do
+            fw_port_rule__53_v0 "OUTPUT" "${proto_292}" "514" "${address_291}" "syslog"
             __status=$?
             if [ "${__status}" != 0 ]; then
                 exit "${__status}"
             fi
-            rules_106+="${ret_fw_port_rule53_v0}"
+            rules_113+="${ret_fw_port_rule53_v0}"
         done
     done
 fi
@@ -944,16 +999,16 @@ __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-dns_286=("${ret_fw_addresses49_v0[@]}")
-for address_287 in "${dns_286[@]}"; do
-    array_47=("tcp" "udp")
-    for proto_288 in "${array_47[@]}"; do
-        fw_port_rule__53_v0 "OUTPUT" "${proto_288}" "53" "${address_287}" "DNS"
+dns_293=("${ret_fw_addresses49_v0[@]}")
+for address_294 in "${dns_293[@]}"; do
+    array_51=("tcp" "udp")
+    for proto_295 in "${array_51[@]}"; do
+        fw_port_rule__53_v0 "OUTPUT" "${proto_295}" "53" "${address_294}" "DNS"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_port_rule53_v0}"
+        rules_113+="${ret_fw_port_rule53_v0}"
     done
 done
 fw_yesno__47_v0 "Allow all outbound HTTP/HTTPS traffic? (Y/n)" 1
@@ -963,14 +1018,14 @@ if [ "${__status}" != 0 ]; then
 fi
 ret_fw_yesno47_v0__108_8="${ret_fw_yesno47_v0}"
 if [ "${ret_fw_yesno47_v0__108_8}" != 0 ]; then
-    array_50=("80" "443")
-    for port_289 in "${array_50[@]}"; do
-        fw_port_rule__53_v0 "OUTPUT" "tcp" "${port_289}" "" "HTTP/S"
+    array_54=("80" "443")
+    for port_296 in "${array_54[@]}"; do
+        fw_port_rule__53_v0 "OUTPUT" "tcp" "${port_296}" "" "HTTP/S"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_port_rule53_v0}"
+        rules_113+="${ret_fw_port_rule53_v0}"
     done
 fi
 fw_yesno__47_v0 "Allow all inbound SSH traffic? (y/N)" 0
@@ -985,18 +1040,18 @@ if [ "${ret_fw_yesno47_v0__113_8}" != 0 ]; then
     if [ "${__status}" != 0 ]; then
         exit "${__status}"
     fi
-    rules_106+="${ret_fw_port_rule53_v0}"
+    rules_113+="${ret_fw_port_rule53_v0}"
 fi
-array_53=("INPUT" "OUTPUT")
-for chain_290 in "${array_53[@]}"; do
-    array_56=("tcp" "udp")
-    for proto_291 in "${array_56[@]}"; do
-        fw_ports__54_v0 "${chain_290}" "${proto_291}" ""
+array_57=("INPUT" "OUTPUT")
+for chain_297 in "${array_57[@]}"; do
+    array_60=("tcp" "udp")
+    for proto_298 in "${array_60[@]}"; do
+        fw_ports__54_v0 "${chain_297}" "${proto_298}" ""
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_ports54_v0}"
+        rules_113+="${ret_fw_ports54_v0}"
     done
 done
 fw_yesno__47_v0 "Is this machine bound to a domain? (y/N)" 0
@@ -1011,45 +1066,45 @@ if [ "${ret_fw_yesno47_v0__123_8}" != 0 ]; then
     if [ "${__status}" != 0 ]; then
         exit "${__status}"
     fi
-    controllers_306=("${ret_fw_addresses49_v0[@]}")
-    __length_57=("${controllers_306[@]}")
-    if [ "$(( ${#__length_57[@]} == 0 ))" != 0 ]; then
-        controllers_306=("${dns_286[@]}")
+    controllers_313=("${ret_fw_addresses49_v0[@]}")
+    __length_61=("${controllers_313[@]}")
+    if [ "$(( ${#__length_61[@]} == 0 ))" != 0 ]; then
+        controllers_313=("${dns_293[@]}")
     fi
-    __length_58=("${controllers_306[@]}")
-    if [ "$(( ${#__length_58[@]} == 0 ))" != 0 ]; then
+    __length_62=("${controllers_313[@]}")
+    if [ "$(( ${#__length_62[@]} == 0 ))" != 0 ]; then
         fw_addresses__49_v0 "Space-separated domain controller IPv4 addresses (at least one required):" 1
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        controllers_306=("${ret_fw_addresses49_v0[@]}")
+        controllers_313=("${ret_fw_addresses49_v0[@]}")
     fi
-    for address_307 in "${controllers_306[@]}"; do
-        fw_port_rule__53_v0 "OUTPUT" "udp" "123" "${address_307}" "NTP"
+    for address_314 in "${controllers_313[@]}"; do
+        fw_port_rule__53_v0 "OUTPUT" "udp" "123" "${address_314}" "NTP"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_port_rule53_v0}"
-        array_63=("tcp" "udp")
-        for proto_308 in "${array_63[@]}"; do
-            array_66=("88" "389")
-            for port_309 in "${array_66[@]}"; do
-                fw_port_rule__53_v0 "OUTPUT" "${proto_308}" "${port_309}" "${address_307}" "AD"
+        rules_113+="${ret_fw_port_rule53_v0}"
+        array_67=("tcp" "udp")
+        for proto_315 in "${array_67[@]}"; do
+            array_70=("88" "389")
+            for port_316 in "${array_70[@]}"; do
+                fw_port_rule__53_v0 "OUTPUT" "${proto_315}" "${port_316}" "${address_314}" "AD"
                 __status=$?
                 if [ "${__status}" != 0 ]; then
                     exit "${__status}"
                 fi
-                rules_106+="${ret_fw_port_rule53_v0}"
+                rules_113+="${ret_fw_port_rule53_v0}"
             done
         done
-        fw_port_rule__53_v0 "OUTPUT" "tcp" "445" "${address_307}" "AD"
+        fw_port_rule__53_v0 "OUTPUT" "tcp" "445" "${address_314}" "AD"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        rules_106+="${ret_fw_port_rule53_v0}"
+        rules_113+="${ret_fw_port_rule53_v0}"
     done
 fi
 fw_yesno__47_v0 "Allow specific ports to/from an IPv4 address or subnet? (y/N)" 0
@@ -1065,76 +1120,143 @@ if [ "${ret_fw_yesno47_v0__139_8}" != 0 ]; then
         exit "${__status}"
     fi
     ret_fw_addresses49_v0__140_24=("${ret_fw_addresses49_v0[@]}")
-    for address_310 in "${ret_fw_addresses49_v0__140_24[@]}"; do
-        array_71=("INPUT" "OUTPUT")
-        for chain_311 in "${array_71[@]}"; do
-            array_74=("tcp" "udp")
-            for proto_312 in "${array_74[@]}"; do
-                fw_ports__54_v0 "${chain_311}" "${proto_312}" "${address_310}"
+    for address_317 in "${ret_fw_addresses49_v0__140_24[@]}"; do
+        array_75=("INPUT" "OUTPUT")
+        for chain_318 in "${array_75[@]}"; do
+            array_78=("tcp" "udp")
+            for proto_319 in "${array_78[@]}"; do
+                fw_ports__54_v0 "${chain_318}" "${proto_319}" "${address_317}"
                 __status=$?
                 if [ "${__status}" != 0 ]; then
                     exit "${__status}"
                 fi
-                rules_106+="${ret_fw_ports54_v0}"
+                rules_113+="${ret_fw_ports54_v0}"
             done
         done
     done
 fi
-rules_106+="-A OUTPUT -m limit --limit 5/min --limit-burst 10 -j LOG --log-prefix \"[iptables] OUTPUT DROP: \"
+rules_113+="-A OUTPUT -m limit --limit 5/min --limit-burst 10 -j LOG --log-prefix \"[iptables] OUTPUT DROP: \"
 "
-candidate_313="${declarations_53}""${rules_106}""COMMIT
+candidate_320="${declarations_60}""${rules_113}""COMMIT
 "
-command_75="$(mktemp /tmp/ccdc-fastfw.XXXXXX)"
+command_79="$(mktemp /tmp/ccdc-fastfw.XXXXXX)"
 __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-path_314="${command_75}"
-result_315=0
-printf '%s' "${candidate_313}" > "${path_314}" && iptables-restore --test < "${path_314}"
+path_321="${command_79}"
+result_322=0
+printf '%s' "${candidate_320}" > "${path_321}" && iptables-restore --test < "${path_321}"
 __status=$?
 if [ "${__status}" != 0 ]; then
-code_316="${__status}"
-    echo "Firewall rules validation failed (exit ${code_316}); no candidate rules were applied. Review the iptables-restore diagnostics above."
-    rm -f -- "${path_314}"
+code_323="${__status}"
+    echo "Firewall rules validation failed (exit ${code_323}); no candidate rules were applied. Review the iptables-restore diagnostics above."
+    rm -f -- "${path_321}"
     __status=$?
     if [ "${__status}" != 0 ]; then
-        echo "Could not remove temporary rules file: ${path_314}"
+        echo "Could not remove temporary rules file: ${path_321}"
     fi
-    exit "${code_316}"
+    exit "${code_323}"
+fi
+if [ "$(( result_322 == 0 ))" != 0 ]; then
+    echo "Rules validated. After the rules are applied, verify that SSH and required services still work, then press y and Enter within 30 seconds to keep them. If anything broke, do not confirm; the previous rules will be restored."
+    iptables-apply -t 30 "${path_321}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_324="${__status}"
+        result_322="${code_324}"
+    fi
+fi
+rm -f -- "${path_321}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "$(( result_322 != 0 ))" != 0 ]; then
+    echo "Firewall changes were not confirmed or could not be applied."
+    exit "${result_322}"
 fi
 sysctl -w "kernel.printk=3 3 3 3"
 __status=$?
 if [ "${__status}" != 0 ]; then
-code_317="${__status}"
+code_325="${__status}"
     echo "IPv4 firewall was applied, but setting kernel.printk failed."
-    exit "${code_317}"
+    exit "${code_325}"
 fi
-if [ "$(( result_315 == 0 ))" != 0 ]; then
-    echo "Rules validated. After the rules are applied, verify that SSH and required services still work, then press y and Enter within 30 seconds to keep them. If anything broke, do not confirm; the previous rules will be restored."
-    iptables-apply -t 30 "${path_314}"
+if [ "$([ "_${manager_36}" != "_apk" ]; echo $?)" != 0 ]; then
+    command_80="$(unset IPTABLES_SAVE; . /etc/conf.d/iptables && test -n "$IPTABLES_SAVE" && printf '%s' "$IPTABLES_SAVE")"
     __status=$?
     if [ "${__status}" != 0 ]; then
-    code_318="${__status}"
-        result_315="${code_318}"
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not read IPTABLES_SAVE from /etc/conf.d/iptables."
+        exit 1
     fi
+    saved_path_326="${command_80}"
+    filter_only_327="/^[*]filter\$/,/^COMMIT\$/ { /^#/d; /^:/s/ [[][0-9]+:[0-9]+[]]\$//; /^[[][0-9]+:[0-9]+[]] -A /s/^[[][0-9]+:[0-9]+[]] //; p; }"
+    command_81="$(iptables-save -t filter)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not read the live filter rules."
+        exit 1
+    fi
+    live_328="${command_81}"
+    command_82="$(printf '%s
+' "${live_328}" | sed -En "${filter_only_327}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not read the confirmed filter table."
+        exit 1
+    fi
+    confirmed_329="${command_82}"
+    rc-service iptables save
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_330="${__status}"
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: OpenRC could not save iptables (exit ${code_330})."
+        exit "${code_330}"
+    fi
+    command_83="$(sed -En "${filter_only_327}" < "${saved_path_326}")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not read ${saved_path_326}."
+        exit 1
+    fi
+    saved_331="${command_83}"
+    if [ "$(( $([ "_${confirmed_329}" != "_" ]; echo $?) || $([ "_${confirmed_329}" == "_${saved_331}" ]; echo $?) ))" != 0 ]; then
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: ${saved_path_326} does not contain the confirmed filter rules."
+        exit 1
+    fi
+    install -d -m 755 /etc/sysctl.d
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_332="${__status}"
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not create /etc/sysctl.d (exit ${code_332})."
+        exit "${code_332}"
+    fi
+    printf '%s
+' 'kernel.printk = 3 3 3 3' > /etc/sysctl.d/90-ccdc-fastfw.conf
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_333="${__status}"
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not write the sysctl configuration (exit ${code_333})."
+        exit "${code_333}"
+    fi
+    rc-update add iptables boot
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_334="${__status}"
+        echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed: could not enable the OpenRC iptables service (exit ${code_334})."
+        exit "${code_334}"
+    fi
+    echo "IPv4 firewall saved for reboot with the OpenRC iptables service; kernel.printk persisted in /etc/sysctl.d/90-ccdc-fastfw.conf."
+    exit 0
 fi
-rm -f -- "${path_314}"
+command_84="$(command -v iptables-restore)"
 __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
 fi
-if [ "$(( result_315 != 0 ))" != 0 ]; then
-    echo "Firewall changes were not confirmed or could not be applied."
-    exit "${result_315}"
-fi
-command_76="$(command -v iptables-restore)"
-__status=$?
-if [ "${__status}" != 0 ]; then
-    exit "${__status}"
-fi
-restore_319="${command_76}"
-unit_320="[Unit]
+restore_335="${command_84}"
+unit_336="[Unit]
 Description=CCDC IPv4 filter rules
 DefaultDependencies=no
 After=local-fs.target netfilter-persistent.service iptables.service
@@ -1143,17 +1265,17 @@ Wants=network-pre.target
 
 [Service]
 Type=oneshot
-ExecStart=${restore_319} /etc/ccdc/fastfw.rules
+ExecStart=${restore_335} /etc/ccdc/fastfw.rules
 RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target
 "
-command -v systemctl > /dev/null && install -d -m 755 /etc/ccdc /etc/sysctl.d /etc/systemd/system && iptables-save -t filter > /etc/ccdc/fastfw.rules && chmod 600 /etc/ccdc/fastfw.rules && printf '%s' 'kernel.printk = 3 3 3 3' > /etc/sysctl.d/90-ccdc-fastfw.conf && printf '%s' "${unit_320}" > /etc/systemd/system/ccdc-fastfw.service && systemctl daemon-reload && systemctl enable ccdc-fastfw.service
+command -v systemctl > /dev/null && install -d -m 755 /etc/ccdc /etc/sysctl.d /etc/systemd/system && iptables-save -t filter > /etc/ccdc/fastfw.rules && chmod 600 /etc/ccdc/fastfw.rules && printf '%s' 'kernel.printk = 3 3 3 3' > /etc/sysctl.d/90-ccdc-fastfw.conf && printf '%s' "${unit_336}" > /etc/systemd/system/ccdc-fastfw.service && systemctl daemon-reload && systemctl enable ccdc-fastfw.service
 __status=$?
 if [ "${__status}" != 0 ]; then
-code_321="${__status}"
-    echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed (exit ${code_321}). Check /etc/ccdc/fastfw.rules, /etc/sysctl.d/90-ccdc-fastfw.conf and ccdc-fastfw.service before rebooting. Persistence requires systemd."
-    exit "${code_321}"
+code_337="${__status}"
+    echo "IPv4 firewall and kernel.printk are active, but reboot persistence failed (exit ${code_337}). Check /etc/ccdc/fastfw.rules, /etc/sysctl.d/90-ccdc-fastfw.conf and ccdc-fastfw.service before rebooting. Persistence requires systemd."
+    exit "${code_337}"
 fi
 echo "IPv4 firewall applied and saved for reboot with ccdc-fastfw.service; kernel.printk persisted in /etc/sysctl.d/90-ccdc-fastfw.conf."

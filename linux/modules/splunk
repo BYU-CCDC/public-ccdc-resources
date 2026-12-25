@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# @module_name: splunk
-# @mod-imports:
 
 if [ -n "$ZSH_VERSION" ]; then
     EXEC_SHELL="zsh"
@@ -15,8 +13,8 @@ else
 fi
 # dir_exists(path: Text)
 dir_exists__38_v0() {
-    local path_18="${1}"
-    [ -d "${path_18}" ]
+    local path_29="${1}"
+    [ -d "${path_29}" ]
     __status=$?
     ret_dir_exists38_v0="$(( __status == 0 ))"
     return 0
@@ -24,11 +22,11 @@ dir_exists__38_v0() {
 
 # dir_create(path: Text)
 dir_create__44_v0() {
-    local path_17="${1}"
-    dir_exists__38_v0 "${path_17}"
+    local path_28="${1}"
+    dir_exists__38_v0 "${path_28}"
     local ret_dir_exists38_v0__87_12="${ret_dir_exists38_v0}"
     if [ "$(( ! ret_dir_exists38_v0__87_12 ))" != 0 ]; then
-        mkdir -p "${path_17}"
+        mkdir -p "${path_28}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             ret_dir_create44_v0=''
@@ -37,117 +35,117 @@ dir_create__44_v0() {
     fi
 }
 
-__VERBOSITY_3=0
-__SPLUNK_URL_5="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/splunk/splunk.sh"
-__MOD_DIR_6="/usr/lib/ccdc/modules/"
+__SPLUNK_URL_7="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/splunk/splunk.sh"
+__MOD_DIR_10="/usr/lib/ccdc/modules/"
+__VERBOSITY_14=0
 # log(message: Text, level: Int)
 log__54_v0() {
-    local message_29="${1}"
-    local level_30="${2}"
-    local log_levels_31=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
-    if [ "$(( $(( __VERBOSITY_3 >= level_30 )) && $(( __VERBOSITY_3 != -1 )) ))" != 0 ]; then
-        printf '%s\n' "${log_levels_31[${level_30}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_29}"
+    local message_40="${1}"
+    local level_41="${2}"
+    local log_levels_42=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_14 >= level_41 )) && $(( __VERBOSITY_14 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_42[${level_41}]?"Index out of bounds (at src/modules/../utils/utils.ab:8:25)"}"" ""${message_40}"
     fi
 }
 
 # error(message: Text)
 error__55_v0() {
-    local message_21="${1}"
-    echo "[ERROR]: ""${message_21}"
+    local message_32="${1}"
+    echo "[ERROR]: ""${message_32}"
 }
 
-typeset -r args_11=("$0" "$@")
-script_path_12="${__MOD_DIR_6}""splunk.sh"
-cached_13=1
-test -f "${script_path_12}" && test -s "${script_path_12}" && bash -n "${script_path_12}"
+typeset -r args_22=("$0" "$@")
+script_path_23="${__MOD_DIR_10}""splunk.sh"
+cached_24=1
+test -f "${script_path_23}" && test -s "${script_path_23}" && bash -n "${script_path_23}"
 __status=$?
 if [ "${__status}" != 0 ]; then
-    cached_13=0
+    cached_24=0
 fi
-if [ "$(( ! cached_13 ))" != 0 ]; then
-    dir_create__44_v0 "${__MOD_DIR_6}"
+if [ "$(( ! cached_24 ))" != 0 ]; then
+    dir_create__44_v0 "${__MOD_DIR_10}"
     __status=$?
     if [ "${__status}" != 0 ]; then
-    code_19="${__status}"
-        error__55_v0 "SPLUNK: Could not create ${__MOD_DIR_6} (exit ${code_19})"
-        exit "${code_19}"
+    code_30="${__status}"
+        error__55_v0 "SPLUNK: Could not create ${__MOD_DIR_10} (exit ${code_30})"
+        exit "${code_30}"
     fi
-    command_2="$(mktemp "${script_path_12}.XXXXXX")"
+    command_3="$(mktemp "${script_path_23}.XXXXXX")"
     __status=$?
     if [ "${__status}" != 0 ]; then
-    code_22="${__status}"
-        error__55_v0 "SPLUNK: Could not create a temporary file beside ${script_path_12} (exit ${code_22})"
-        exit "${code_22}"
+    code_33="${__status}"
+        error__55_v0 "SPLUNK: Could not create a temporary file beside ${script_path_23} (exit ${code_33})"
+        exit "${code_33}"
     fi
-    temp_path_23="${command_2}"
-    download_status_24=0
-    has_curl_25=1
+    temp_path_34="${command_3}"
+    download_status_35=0
+    has_curl_36=1
     command -v curl > /dev/null
     __status=$?
     if [ "${__status}" != 0 ]; then
-        has_curl_25=0
+        has_curl_36=0
     fi
-    if [ "${has_curl_25}" != 0 ]; then
-        log__54_v0 "SPLUNK: Downloading ${__SPLUNK_URL_5} with curl" 0
-        curl --fail --location --silent --show-error --output "${temp_path_23}" "${__SPLUNK_URL_5}"
+    if [ "${has_curl_36}" != 0 ]; then
+        log__54_v0 "SPLUNK: Downloading ${__SPLUNK_URL_7} with curl" 0
+        curl --fail --location --silent --show-error --output "${temp_path_34}" "${__SPLUNK_URL_7}"
         __status=$?
         if [ "${__status}" != 0 ]; then
-        code_32="${__status}"
-            download_status_24="${code_32}"
+        code_43="${__status}"
+            download_status_35="${code_43}"
         fi
     else
-        has_wget_33=1
+        has_wget_44=1
         command -v wget > /dev/null
         __status=$?
         if [ "${__status}" != 0 ]; then
-            has_wget_33=0
+            has_wget_44=0
         fi
-        if [ "${has_wget_33}" != 0 ]; then
-            log__54_v0 "SPLUNK: Downloading ${__SPLUNK_URL_5} with wget" 0
-            wget --quiet --output-document="${temp_path_23}" "${__SPLUNK_URL_5}"
+        if [ "${has_wget_44}" != 0 ]; then
+            log__54_v0 "SPLUNK: Downloading ${__SPLUNK_URL_7} with wget" 0
+            wget --quiet --output-document="${temp_path_34}" "${__SPLUNK_URL_7}"
             __status=$?
             if [ "${__status}" != 0 ]; then
-            code_34="${__status}"
-                download_status_24="${code_34}"
+            code_45="${__status}"
+                download_status_35="${code_45}"
             fi
         else
-            download_status_24=1
-            error__55_v0 "SPLUNK: curl or wget is required to download ${__SPLUNK_URL_5}"
+            download_status_35=1
+            error__55_v0 "SPLUNK: curl or wget is required to download ${__SPLUNK_URL_7}"
         fi
     fi
-    if [ "$(( download_status_24 != 0 ))" != 0 ]; then
-        rm -f -- "${temp_path_23}"
+    if [ "$(( download_status_35 != 0 ))" != 0 ]; then
+        rm -f -- "${temp_path_34}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        error__55_v0 "SPLUNK: Download failed (exit ${download_status_24}); ${script_path_12} was not replaced"
-        exit "${download_status_24}"
+        error__55_v0 "SPLUNK: Download failed (exit ${download_status_35}); ${script_path_23} was not replaced"
+        exit "${download_status_35}"
     fi
-    test -s "${temp_path_23}" && bash -n "${temp_path_23}" && chmod 644 -- "${temp_path_23}" && mv -fT -- "${temp_path_23}" "${script_path_12}"
+    test -s "${temp_path_34}" && bash -n "${temp_path_34}" && chmod 644 -- "${temp_path_34}" && mv -fT -- "${temp_path_34}" "${script_path_23}"
     __status=$?
     if [ "${__status}" != 0 ]; then
-    code_35="${__status}"
-        rm -f -- "${temp_path_23}"
+    code_46="${__status}"
+        rm -f -- "${temp_path_34}"
         __status=$?
         if [ "${__status}" != 0 ]; then
             exit "${__status}"
         fi
-        error__55_v0 "SPLUNK: Downloaded script was empty, invalid, or could not be saved (exit ${code_35}); ${script_path_12} was not replaced"
-        exit "${code_35}"
+        error__55_v0 "SPLUNK: Downloaded script was empty, invalid, or could not be saved (exit ${code_46}); ${script_path_23} was not replaced"
+        exit "${code_46}"
     fi
 else
-    log__54_v0 "SPLUNK: Reusing ${script_path_12}" 1
+    log__54_v0 "SPLUNK: Reusing ${script_path_23}" 1
 fi
-__length_4=("${args_11[@]}")
-slice_upper_3="${#__length_4[@]}"
-slice_offset_5=1
-slice_offset_5=$((${slice_offset_5} > 0 ? ${slice_offset_5} : 0))
-slice_length_6="$(( slice_upper_3 - slice_offset_5 ))"
-slice_length_6=$((${slice_length_6} > 0 ? ${slice_length_6} : 0))
-script_args_36=("${args_11[@]:${slice_offset_5}:${slice_length_6}}")
-log__54_v0 "SPLUNK: Executing ${script_path_12}" 0
-exec bash -p -- "${script_path_12}" "${script_args_36[@]}"
+__length_5=("${args_22[@]}")
+slice_upper_4="${#__length_5[@]}"
+slice_offset_6=1
+slice_offset_6=$((${slice_offset_6} > 0 ? ${slice_offset_6} : 0))
+slice_length_7="$(( slice_upper_4 - slice_offset_6 ))"
+slice_length_7=$((${slice_length_7} > 0 ? ${slice_length_7} : 0))
+script_args_47=("${args_22[@]:${slice_offset_6}:${slice_length_7}}")
+log__54_v0 "SPLUNK: Executing ${script_path_23}" 0
+exec bash -p -- "${script_path_23}" "${script_args_47[@]}"
 __status=$?
 if [ "${__status}" != 0 ]; then
     exit "${__status}"
