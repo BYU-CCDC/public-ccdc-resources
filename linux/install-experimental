@@ -1,0 +1,1163 @@
+#!/usr/bin/env bash
+# ---- POSIX launcher: lets `sh FILE` work on boxes without bash (Alpine/BusyBox).
+# It re-runs this file under bash, installing bash first when it is missing.
+if [ -z "${BASH_VERSION:-}" ]; then
+  if command -v bash >/dev/null 2>&1; then exec bash "$0" "$@"; fi
+  echo "ccdc needs bash, and bash isn't installed on this box." >&2
+  if [ "$(id -u)" != 0 ]; then echo "Become root first (su -, doas -s or sudo -i), then run: sh $0" >&2; exit 1; fi
+  for pm in "apk add bash" "apt-get install -y bash" "dnf -y install bash" "yum -y install bash" "zypper -n install bash" "pacman -S --noconfirm bash"; do
+    command -v "${pm%% *}" >/dev/null 2>&1 || continue
+    echo "Installing it now: $pm" >&2
+    if $pm; then exec bash "$0" "$@"; fi
+    break
+  done
+  echo "Couldn't install bash (no package mirror?). Install it another way, then run: bash $0" >&2; exit 1
+fi
+
+[ "$EUID" -ne 0 ] && { { command -v sudo >/dev/null 2>&1 && __sudo=sudo; } || { command -v doas >/dev/null 2>&1 && __sudo=doas; }; }
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+__MOD_DIR_5="/usr/lib/ccdc/modules/"
+__CCDC_SCRIPT_PATH_6="/usr/bin/ccdc"
+__VERBOSITY_9=0
+__GITHUB_URL_10="https://raw.githubusercontent.com/BYU-CCDC/public-ccdc-resources/refs/heads/main/linux/"
+__MOD_DIR_14="/usr/lib/ccdc/modules/"
+# log(message: Text, level: Int)
+log__0_v0() {
+    local message_620="${1}"
+    local level_621="${2}"
+    local log_levels_622=("[INFO]	" "[VERBOSE]	" "[DEBUG]	")
+    if [ "$(( $(( __VERBOSITY_9 >= level_621 )) && $(( __VERBOSITY_9 != -1 )) ))" != 0 ]; then
+        printf '%s\n' "${log_levels_622[${level_621}]?"Index out of bounds (at src/utils/utils.ab:8:25)"}"" ""${message_620}"
+    fi
+}
+
+# error(message: Text)
+error__1_v0() {
+    local message_26="${1}"
+    echo "[ERROR]: ""${message_26}"
+}
+
+# lowercase(text: Text)
+lowercase__15_v0() {
+    local text_498="${1}"
+    left_comp=("${EXEC_SHELL_VERSION[@]}")
+    right_comp=(4 3)
+    local comp
+    comp="$(
+        # Compare if left array < right array
+        len_comp="$( (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo "${#left_comp[@]}"|| echo "${#right_comp[@]}")"
+        for (( i=0; i<len_comp; i++ )); do
+            left="${left_comp[i]?"Index out of bounds (at unknown)"}"
+            right="${right_comp[i]?"Index out of bounds (at unknown)"}"
+            if (( "${left}" < "${right}" )); then
+                echo 1
+                exit
+            elif (( "${left}" > "${right}" )); then
+                echo 0
+                exit
+            fi
+        done
+        (( "${#left_comp[@]}" < "${#right_comp[@]}" )) && echo 1 || echo 0
+)"
+    if [ "$(( $([ "_${EXEC_SHELL}" != "_bash" ]; echo $?) && comp ))" != 0 ]; then
+        text_498="$(printf '%s' "${text_498}" | tr '[:upper:]' '[:lower:]')"
+        __status=$?
+    else
+        typeset -l text_498
+            text_498="${text_498}"
+        __status=$?
+    fi
+    ret_lowercase15_v0="${text_498}"
+    return 0
+}
+
+# text_contains(source: Text, search: Text)
+text_contains__20_v0() {
+    local source_639="${1}"
+    local search_640="${2}"
+    [[ "${source_639}" == *"${search_640}"* ]]
+    __status=$?
+    ret_text_contains20_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__26_v0() {
+    local text_461="${1}"
+    local prefix_462="${2}"
+    [[ "${text_461}" == "${prefix_462}"* ]]
+    __status=$?
+    ret_starts_with26_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# ends_with(text: Text, suffix: Text)
+ends_with__27_v0() {
+    local text_445="${1}"
+    local suffix_446="${2}"
+    [[ "${text_445}" == *"${suffix_446}" ]]
+    __status=$?
+    ret_ends_with27_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# slice(text: Text, index: Int, length: Int)
+slice__28_v0() {
+    local text_447="${1}"
+    local index_448="${2}"
+    local length_449="${3}"
+    local result_450=""
+    if [ "$(( length_449 == 0 ))" != 0 ]; then
+        local __length_2="${text_447}"
+        length_449="$(( ${#__length_2} - index_448 ))"
+    fi
+    if [ "$(( length_449 <= 0 ))" != 0 ]; then
+        ret_slice28_v0="${result_450}"
+        return 0
+    fi
+    result_450="${text_447: ${index_448}: ${length_449}}"
+    __status=$?
+    ret_slice28_v0="${result_450}"
+    return 0
+}
+
+# dir_exists(path: Text)
+dir_exists__42_v0() {
+    local path_472="${1}"
+    [ -d "${path_472}" ]
+    __status=$?
+    ret_dir_exists42_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# file_exists(path: Text)
+file_exists__43_v0() {
+    local path_473="${1}"
+    [ -f "${path_473}" ]
+    __status=$?
+    ret_file_exists43_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# dir_create(path: Text)
+dir_create__48_v0() {
+    local path_626="${1}"
+    dir_exists__42_v0 "${path_626}"
+    local ret_dir_exists42_v0__87_12="${ret_dir_exists42_v0}"
+    if [ "$(( ! ret_dir_exists42_v0__87_12 ))" != 0 ]; then
+        mkdir -p "${path_626}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_dir_create48_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# build_url(relative_path: Text)
+build_url__68_v0() {
+    local relative_path_630="${1}"
+    local base_631="${__GITHUB_URL_10}"
+    local __length_3="${base_631}"
+    while [ "$(( ${#__length_3} > 0 ))" != 0 ]; do
+        ends_with__27_v0 "${base_631}" "/"
+        local ret_ends_with27_v0__9_16="${ret_ends_with27_v0}"
+        if [ "$(( ! ret_ends_with27_v0__9_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_4="${base_631}"
+        slice__28_v0 "${base_631}" 0 "$(( ${#__length_4} - 1 ))"
+        base_631="${ret_slice28_v0}"
+    done
+    ret_build_url68_v0="${base_631}""/""${relative_path_630}"
+    return 0
+}
+
+# manifest_path()
+manifest_path__71_v0() {
+    local base_644="${__MOD_DIR_14}"
+    local __length_5="${base_644}"
+    while [ "$(( ${#__length_5} > 1 ))" != 0 ]; do
+        ends_with__27_v0 "${base_644}" "/"
+        local ret_ends_with27_v0__37_16="${ret_ends_with27_v0}"
+        if [ "$(( ! ret_ends_with27_v0__37_16 ))" != 0 ]; then
+            break
+        fi
+        local __length_6="${base_644}"
+        slice__28_v0 "${base_644}" 0 "$(( ${#__length_6} - 1 ))"
+        base_644="${ret_slice28_v0}"
+    done
+    local command_7
+    command_7="$(dirname "${base_644}")"
+    __status=$?
+    ret_manifest_path71_v0="${command_7}""/SHA256SUMS"
+    return 0
+}
+
+# printf(format: Text, args: [])
+printf__163_v0() {
+    local format_495="${1}"
+    local args_496=("${!2}")
+    args_496=("${format_495}" "${args_496[@]}")
+    __status=$?
+    printf "${args_496[@]}"
+    __status=$?
+}
+
+__MANIFEST_B64_22="NDAzOWFlMWFlM2FkMzRlYTcxM2Q2YmM2ZTcxNmRjYTZkZDNmN2E3Yzg0YzIzMTZmOTJkYjA2YjFhY2ZhODk4MiAgY2NkYwphM2U5NzI5ODMxM2NkOGQ5NDVkMGY3YWJiNTRmNzk3Zjg0OGQ2M2E3NzM0NmU4ZTgwMDA1Njg4YzMxYTFjOGQ2ICBtb2R1bGVzL2JhY2t1cApiY2ZhODllZDRhYTFlMjc4YzJiZjVlZGQ4ZWQzZjhhMDNlMjQ5NjZiMDE1NjMwOWJkZTFmOTQ4OThjMmY3NTczICBtb2R1bGVzL2NoZWNrCjQyMzcwMjFmOTNkZDQzOWMwNTUxYmU3NDU2ZDc5NjViYjRjNzRlMmEwMjYzYzU0MTE0YjFlYjM1ZTc2NDQzZmMgIG1vZHVsZXMvY29udGFpbmVycwo2ZDI1MmIwN2I3YjJjNmExZjNkM2Y3NGY3ZDAzNzA1ODgxNzU0YjdiZTkzOTlkMmViZTE2MjIyYzkwNzE5MDQzICBtb2R1bGVzL2RiCmI2NjYzYjIwNDAwNTM1ZWVmNzE1NDcxMGEyYmNkZTI0OGE1NzgyMTQwZDNkYzQ3ODFhODZjZjQ4OTQyZGIxNzQgIG1vZHVsZXMvZGlzY292ZXIKNGQ1NmYyNDhiNzBhNGJiOWMzZDM5ZjQzMWNiMjBhMDI0ZDUxNzEyNDlkMzY4YTk4ZTM2MTM4ZTRmNjNlNDQ4NyAgbW9kdWxlcy9ldmljdAo4NjJiZjRhNWViOTFhM2I5NDE0ZGQ3ZDA2ZTNjZjY4NDkwMTBkMjkwZGUyN2NjZjY2Y2FhMTlkNGVkMDkwYmQwICBtb2R1bGVzL2Zhc3Rmdwo2ZTFhZTUyZDhiZDllZmQ4OWJiODRhODYwNzIwZDFjNzAxYjllN2RiYTFjNWNjMGRhNjQ0M2MyNDAwMGJjNDdjICBtb2R1bGVzL2ZldGNoCmVlMGQyMWM5ZmY1OWNjMzBlZDhiMjlhNjY4NjIwNmUwNjIyMTJiZWEwNDcyZDYyZDc3YTVmM2Q3MTA3ZTMzNmQgIG1vZHVsZXMvZmlyc3QKY2IxNjgzZDBiNWRlNjdhNzg5M2IxZWUxNjUwNmQ0Yzc3NTRkYzFhMmUxNzVhYzk0OGM4ODNlYjhlZjQxZmQyOSAgbW9kdWxlcy9mdwpkMjYyYTUxNjU3OTNlYzZmZmU1MTAwN2RlYTk4NjUyMzEwNjhkYmUyZjA1YzkxMjExYmI5YjFkOTFjNjAxYTcxICBtb2R1bGVzL2hhcmRlbgphYWQxYzczYzUzZDdlZjczMDhjYjFlYjU5NmI2YmFiYWFmYzZhNGIwNjUwZGQ2OTMyOWRhMGY4MDhjZDFhMzljICBtb2R1bGVzL2h1bnQKOGYwMTg4OTVlYWMwZDJkMTYxZDU3MzkyMzU2MzFiNGVkNWY0NTgwMGI5ZTA4OGFiZThhMzliNjFhMjUyNjIyNSAgbW9kdWxlcy9pbmZvCjdlZGYyMjMwYjc4NjA2MDE1ZTgxYWQxN2NhYTJiOThkOWNmMGMzNmY5MzJlYzY4ZWI1ZjBlZDFmMzQ1Zjg3OTAgIG1vZHVsZXMvaW5pdGlhbC1oYXJkZW5pbmcKZGRiNWQzYWYxM2EzNGIwY2JlYWZiNWNjODEzNWEwNzYyYTZiODQ2MWJlZjZkMmQ5NGE1ZWQ2MWZhODIzZGI3OSAgbW9kdWxlcy9pbnRlZ3JpdHkKMGExZTlhMDVmYzRjODBjYTExMWIzZjgzOTM4NDFmY2NlZTQyNzkxZGMxNjQxMTg5MTA2ZWYwYzczOWMxNjY4YSAgbW9kdWxlcy9pcgpkMTk4M2RjN2NiMjJlYmY1M2YwZjE5MWY1NzE4MTEwZmYxOTE2MmU3ZmY0ZjJkYzRhY2ZiMzgwN2ZjYmMxMDNiICBtb2R1bGVzL2xvZ2dpbmcKMjQ5YWIxZWFjMDk5N2M4MmU5NGViNjc5ODU5NjExYTUxZjc0ZTZhM2M4Njg5MjIxMGExZTI1OGNiZmY4Zjg1NiAgbW9kdWxlcy9tYWlsCjQ0Mzk2MTgyNDdmNDZkZjhjMDM5M2NjMmZkMDBiMmRkODZjNzY0Mjk3ZjU4ZTUyM2M2MzU0NmJkNDEzNGVkNjEgIG1vZHVsZXMvcHJvdGVjdApjOTUzZGIzM2UwOTMyOTBjMGQwNjdlODIyMzQ5NTgxNGIzOTRhZjNjOWY0YTQ1MWZlNmJjNjVhOTBlNWExYjhiICBtb2R1bGVzL3JlYmFzZQpmYTZkZTQ5Y2JiY2M4ZmVmODQ4YTRjODRkYjljY2Q5MmVlMmMzOWVhYWNhMTlhOTJiMzU2MjAzZjYxYTVkMmIyICBtb2R1bGVzL3JlY29uCjBiNTdhYzc0ODM5YWU3OTUzMDg3ZTgxZWJiOGZlNThjMmE4MTcwNmJjMWI5NWU2N2YzODc0NWVjMGJhOWMyM2UgIG1vZHVsZXMvcmVkYmFyb24KNmU3ZGQ4MWQ4N2NjMzkzZDA3MTAxMjkyNTg2N2Y3NjllYTRmZjQxZDc3NTBjZTQxMzc1YzU5MzRhMTI5MmNjMyAgbW9kdWxlcy9yZXBvcnQKM2ZlZTQ2YWUwYmMwZGY3Njk2OWFkZDA0NGU3MGEyYzc5Y2VmZjViYTFhOTAxYTM3ZWFjNDExNmI2OWM2MzgzZSAgbW9kdWxlcy9yZXN0b3JlCmE3YTU2NGQ4M2FkYzBlNjQwNWMyZDg2YmJkMjg2YTg0ZWUxNTEzZGQ2NDExYjY4ZWQxYjgwNzE0OWE4MzQyOWIgIG1vZHVsZXMvc2VsZnRlc3QKNmFlNDQ5YzMzNWRhMGExYzEzMTAyNTFkNGEyM2NiYzExMWU1YzEwMTQ5YTY2MmI4Mzc2YTIwYWFhNTBmZjczMSAgbW9kdWxlcy9zaGFyZQplMzkzNzY4NTUwYjJmZTYyYjQwMTUzOWRhNmQwY2MwNWUxMDQyY2Q5NjdkYThmZjJjNzE4MjdjMzE3MDcxNWU4ICBtb2R1bGVzL3NwbHVuawo1Y2QwYjFiNWI2NGFlZmE4MTkxODZhNDVlZWM0NmVkM2I2MjViYjhmNzk1MmExNTZjMzRlYTk2NGZiNmFlNGVlICBtb2R1bGVzL3NwbHVuay1leHBlcmltZW50YWwKMjNkNGMyZmQ0MmU0MTFjOTNhMTE0OGExMmVlMTlhYWJhNTM0OGZkYjI2MWIxMzFjZjc0YjcwM2M4MjM1MzZlZSAgbW9kdWxlcy9zc2gKMThkZWI1NWUxMWQ2ZDgxNTQ3NDRkOWY5MGNmOTMxMzQwODg4M2VlZDdlZmRkN2NlOGNjYjA1ZGUxYzg4MzE5ZiAgbW9kdWxlcy9zdGFzaAo1NmM4MTU2OWUxNGQ5NDg5MWJhZDQzZmFkZDdmMjA1YTgyNzc2OWNmZDgwNDJhNWVhMzMyZWVmMzFkNGRkMzFhICBtb2R1bGVzL3RlbXBsYXRlX21vZHVsZQo2M2Q3ZDkyMzJiNTE4NzQzOGRmZGM3ODc0YzQyMTAyNGZjNzJlNWE2MjM5ZWVjMzZmMDJkMmYzNDExZjIxYjA1ICBtb2R1bGVzL3Rvb2xzCjk1OGU0OGI3NzEyNWUwZTY3YTFlYWQyZWI3NWFkOWQ1YmU1M2U1ODcyZmM5NTUyZjJhYTRkN2MzMjMxOTFiYzQgIG1vZHVsZXMvd2F0Y2gKNTI3ZDdiZDI3Y2M3MGMxYzRmNjE0MGNhNzliNTcwYTBjMjUwYTMxOGVhZGMzMzdkMmEwNDE4ODI0Y2FhYzliOCAgbW9kdWxlcy96dWx1CjlkN2E1OGZiZGZmZDgxMzA4OGRlZTJhYjI1ODIxMzk0NTA5NTFmY2JiMWE3NjU0ZWFlZjU4MGFiYzZkNzY0NDcgIG1vZHVsZXMvenVsdS1leHBlcmltZW50YWwK"
+# embedded_manifest()
+embedded_manifest__198_v0() {
+    local command_8
+    command_8="$(printf '%s' "${__MANIFEST_B64_22}" | base64 -d 2>/dev/null)"
+    __status=$?
+    local manifest_638="${command_8}"
+    text_contains__20_v0 "${manifest_638}" "  ccdc"
+    local ret_text_contains20_v0__14_8="${ret_text_contains20_v0}"
+    if [ "${ret_text_contains20_v0__14_8}" != 0 ]; then
+        ret_embedded_manifest198_v0="${manifest_638}"
+        return 0
+    fi
+    ret_embedded_manifest198_v0=""
+    return 0
+}
+
+# pin_loader(temp_path: Text)
+pin_loader__199_v0() {
+    local temp_path_637="${1}"
+    embedded_manifest__198_v0 
+    local manifest_641="${ret_embedded_manifest198_v0}"
+    if [ "$([ "_${manifest_641}" != "_" ]; echo $?)" != 0 ]; then
+        log__0_v0 "INSTALL: No embedded manifest (source build); skipping hash pinning" 1
+        ret_pin_loader199_v0=''
+        return 0
+    fi
+    local command_9
+    command_9="$(printf '%s
+' "${manifest_641}" | awk '$2 == "ccdc" { print $1; exit }')"
+    __status=$?
+    local expected_642="${command_9}"
+    local command_10
+    command_10="$(printf '%s
+' "$(cat -- "${temp_path_637}")" | sha256sum | cut -d' ' -f1)"
+    __status=$?
+    local actual_643="${command_10}"
+    if [ "$(( $([ "_${expected_642}" != "_" ]; echo $?) || $([ "_${actual_643}" == "_${expected_642}" ]; echo $?) ))" != 0 ]; then
+        error__1_v0 "INSTALL: Downloaded loader SHA-256 ${actual_643} does not match the pinned ${expected_642}"
+        ret_pin_loader199_v0=''
+        return 1
+    fi
+    manifest_path__71_v0 
+    local destination_645="${ret_manifest_path71_v0}"
+    d=$(dirname "${destination_645}") && mkdir -p -- "$d" && t=$(mktemp "$d/.SHA256SUMS.XXXXXX") && printf '%s
+' "${manifest_641}" > "$t" && chmod 644 "$t" && mv -f -- "$t" "${destination_645}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_646="${__status}"
+        error__1_v0 "INSTALL: Could not save ${destination_645} (exit ${code_646})"
+        ret_pin_loader199_v0=''
+        return "${code_646}"
+    fi
+    log__0_v0 "INSTALL: Loader hash verified; module hashes pinned in ${destination_645}" 0
+}
+
+# entries(directory: Text)
+entries__200_v0() {
+    local directory_485="${1}"
+    local files_486=()
+    local command_12
+    command_12="$(shopt -p nullglob dotglob)"
+    __status=$?
+    local saved_487="${command_12}"
+    shopt -s nullglob dotglob; files_486=("${directory_485}"/*); eval "${saved_487}"
+    __status=$?
+    ret_entries200_v0=("${files_486[@]}")
+    return 0
+}
+
+# parent(path: Text)
+parent__201_v0() {
+    local path_440="${1}"
+    local directory_441=""
+    d="${path_440}"; while [[ "$d" == */ && "$d" != / ]]; do d="${d%/}"; done
+      case "$d" in */*) d="${d%/*}"; while [[ "$d" == */ ]]; do d="${d%/}"; done; d="${d:-/}" ;; *) d=. ;; esac
+      directory_441="$d"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_parent201_v0=''
+        return "${__status}"
+    fi
+    ret_parent201_v0="${directory_441}"
+    return 0
+}
+
+# path_present(path: Text)
+path_present__202_v0() {
+    local path_471="${1}"
+    [[ -e "${path_471}" || -L "${path_471}" ]]
+    __status=$?
+    ret_path_present202_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# validate_bash(path: Text)
+validate_bash__203_v0() {
+    local path_484="${1}"
+    test -s "${path_484}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_bash203_v0=''
+        return "${__status}"
+    fi
+    bash -n -- "${path_484}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_bash203_v0=''
+        return "${__status}"
+    fi
+}
+
+# validate_local_modules(files: [Text])
+validate_local_modules__204_v0() {
+    local files_489=("${!1}")
+    local __length_13=("${files_489[@]}")
+    if [ "$(( ${#__length_13[@]} == 0 ))" != 0 ]; then
+        ret_validate_local_modules204_v0=''
+        return 1
+    fi
+    for file_490 in "${files_489[@]}"; do
+        [[ "${file_490##*/}" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_local_modules204_v0=''
+            return "${__status}"
+        fi
+        file_exists__43_v0 "${file_490}"
+        local ret_file_exists43_v0__74_16="${ret_file_exists43_v0}"
+        if [ "$(( ! ret_file_exists43_v0__74_16 ))" != 0 ]; then
+            ret_validate_local_modules204_v0=''
+            return 1
+        fi
+        validate_bash__203_v0 "${file_490}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_local_modules204_v0=''
+            return "${__status}"
+        fi
+    done
+}
+
+# canonical(path: Text)
+canonical__205_v0() {
+    local path_452="${1}"
+    local resolved_453=""
+    realpath -zm -- / >/dev/null 2>&1
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        IFS= read -r -d '' resolved_453 < <(realpath -zm -- "${path_452}")
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_canonical205_v0=''
+            return "${__status}"
+        fi
+        ret_canonical205_v0="${resolved_453}"
+        return 0
+    fi
+    p="${path_452}"; [[ "$p" == /* ]] || p="$PWD/$p"; rest=''
+      while [[ ! -e "$p" && ! -L "$p" ]]; do rest="/${p##*/}$rest"; p="${p%/*}"; p="${p:-/}"; done
+      [[ "$rest/" != */../* ]] && base=$(readlink -f "$p" && printf x) && base="${base%?x}" &&
+      if [[ "$base" == / && -n "$rest" ]]; then resolved_453="$rest"; else resolved_453="$base$rest"; fi
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_canonical205_v0=''
+        return "${__status}"
+    fi
+    ret_canonical205_v0="${resolved_453}"
+    return 0
+}
+
+# within(path: Text, directory: Text)
+within__206_v0() {
+    local path_459="${1}"
+    local directory_460="${2}"
+    starts_with__26_v0 "${path_459}" "${directory_460}/"
+    local ret_starts_with26_v0__99_53="${ret_starts_with26_v0}"
+    ret_within206_v0="$(( $(( $([ "_${directory_460}" != "_/" ]; echo $?) || $([ "_${path_459}" != "_${directory_460}" ]; echo $?) )) || ret_starts_with26_v0__99_53 ))"
+    return 0
+}
+
+# destination_name(path: Text)
+destination_name__207_v0() {
+    local path_451="${1}"
+    [[ -n "${path_451}" && "${path_451}" != */ && "${path_451}" != . && "${path_451}" != .. && "${path_451}" != */. && "${path_451}" != */.. ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_destination_name207_v0=''
+        return "${__status}"
+    fi
+    parent__201_v0 "${path_451}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_destination_name207_v0=''
+        return "${__status}"
+    fi
+    local ret_parent201_v0__105_33="${ret_parent201_v0}"
+    canonical__205_v0 "${ret_parent201_v0__105_33}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_destination_name207_v0=''
+        return "${__status}"
+    fi
+    local directory_454="${ret_canonical205_v0}"
+    local command_16
+    command_16="$(printf '%s.' "${path_451##*/}")"
+    __status=$?
+    local leaf_455="${command_16}"
+    local __length_17="${leaf_455}"
+    slice__28_v0 "${leaf_455}" 0 "$(( ${#__length_17} - 1 ))"
+    local name_456="${ret_slice28_v0}"
+    if [ "$([ "_${directory_454}" != "_/" ]; echo $?)" != 0 ]; then
+        ret_destination_name207_v0="/${name_456}"
+        return 0
+    fi
+    ret_destination_name207_v0="${directory_454}/${name_456}"
+    return 0
+}
+
+# lock_local(modules: Text, destination: Text)
+lock_local__208_v0() {
+    local modules_463="${1}"
+    local destination_464="${2}"
+    local lock_dir_465="/run/ccdc-local-install"
+    within__206_v0 "${lock_dir_465}" "${modules_463}"
+    local ret_within206_v0__116_8="${ret_within206_v0}"
+    within__206_v0 "${lock_dir_465}" "${destination_464}"
+    local ret_within206_v0__116_37="${ret_within206_v0}"
+    within__206_v0 "${modules_463}" "${lock_dir_465}"
+    local ret_within206_v0__116_70="${ret_within206_v0}"
+    within__206_v0 "${destination_464}" "${lock_dir_465}"
+    local ret_within206_v0__116_99="${ret_within206_v0}"
+    if [ "$(( $(( $(( ret_within206_v0__116_8 || ret_within206_v0__116_37 )) || ret_within206_v0__116_70 )) || ret_within206_v0__116_99 ))" != 0 ]; then
+        ret_lock_local208_v0=''
+        return 1
+    fi
+    local command_18
+    command_18="$(set -o pipefail; printf '%s\0' "${modules_463}" "${destination_464}" | sha256sum)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_lock_local208_v0=''
+        return "${__status}"
+    fi
+    local digest_466="${command_18}"
+    slice__28_v0 "${digest_466}" 0 64
+    local key_467="${ret_slice28_v0}"
+    mkdir -p -m 700 -- "${lock_dir_465}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_lock_local208_v0=''
+        return "${__status}"
+    fi
+    exec 9>>"${lock_dir_465}/${key_467}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_lock_local208_v0=''
+        return "${__status}"
+    fi
+    if flock -n -E 75 9 2>/dev/null; then :; else c=$?; if [ "$c" != 75 ] && flock --help 2>&1 | grep -q BusyBox; then flock -n 9 || (exit 75); else (exit "$c"); fi; fi
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_468="${__status}"
+        if [ "$(( code_468 == 75 ))" != 0 ]; then
+            printf '%s\n' 'INSTALL: Another Local Install is active; retry when it exits' >&2
+            __status=$?
+        fi
+        ret_lock_local208_v0=''
+        return "${code_468}"
+    fi
+}
+
+# run_local_change(command: [Text])
+run_local_change__209_v0() {
+    local command_501=("${!1}")
+    local result_502=0
+    __ccdc_launching=1; "${command_501[@]}" & __ccdc_child=$!; __ccdc_launching=0; if [[ "$__ccdc_term_pending" == 1 ]]; then kill -TERM "$$"; fi; wait "$__ccdc_child"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_503="${__status}"
+        result_502="${code_503}"
+    fi
+    __ccdc_child=
+    __status=$?
+    if [ "$(( result_502 != 0 ))" != 0 ]; then
+        ret_run_local_change209_v0=''
+        return "${result_502}"
+    fi
+}
+
+# validate_destination(path: Text, directory: Bool)
+validate_destination__210_v0() {
+    local path_469="${1}"
+    local directory_470="${2}"
+    [[ ! -L "${path_469}" ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_destination210_v0=''
+        return "${__status}"
+    fi
+    path_present__202_v0 "${path_469}"
+    local ret_path_present202_v0__147_8="${ret_path_present202_v0}"
+    if [ "${ret_path_present202_v0__147_8}" != 0 ]; then
+        dir_exists__42_v0 "${path_469}"
+        local ret_dir_exists42_v0__148_30="${ret_dir_exists42_v0}"
+        file_exists__43_v0 "${path_469}"
+        local ret_file_exists43_v0__148_72="${ret_file_exists43_v0}"
+        if [ "$(( $(( directory_470 && $(( ! ret_dir_exists42_v0__148_30 )) )) || $(( $(( ! directory_470 )) && $(( ! ret_file_exists43_v0__148_72 )) )) ))" != 0 ]; then
+            ret_validate_destination210_v0=''
+            return 1
+        fi
+    fi
+    parent__201_v0 "${path_469}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_destination210_v0=''
+        return "${__status}"
+    fi
+    local ancestor_474="${ret_parent201_v0}"
+    while :
+    do
+        path_present__202_v0 "${ancestor_474}"
+        local ret_path_present202_v0__154_12="${ret_path_present202_v0}"
+        if [ "${ret_path_present202_v0__154_12}" != 0 ]; then
+            dir_exists__42_v0 "${ancestor_474}"
+            local ret_dir_exists42_v0__155_20="${ret_dir_exists42_v0}"
+            if [ "$(( ! ret_dir_exists42_v0__155_20 ))" != 0 ]; then
+                ret_validate_destination210_v0=''
+                return 1
+            fi
+            break
+        fi
+        parent__201_v0 "${ancestor_474}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_destination210_v0=''
+            return "${__status}"
+        fi
+        ancestor_474="${ret_parent201_v0}"
+    done
+}
+
+# validate_source_path(path: Text, modules: Text, destination: Text, depth: Int)
+validate_source_path__211_v0() {
+    local path_476="${1}"
+    local modules_477="${2}"
+    local destination_478="${3}"
+    local depth_479="${4}"
+    if [ "$(( depth_479 > 40 ))" != 0 ]; then
+        ret_validate_source_path211_v0=''
+        return 1
+    fi
+    [[ ! "${path_476}" -ef "${destination_478}" ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_validate_source_path211_v0=''
+        return "${__status}"
+    fi
+    local ancestor_480="${path_476}"
+    ends_with__27_v0 "${ancestor_480}" "/"
+    local ret_ends_with27_v0__170_31="${ret_ends_with27_v0}"
+    while [ "$(( $([ "_${ancestor_480}" == "_/" ]; echo $?) && ret_ends_with27_v0__170_31 ))" != 0 ]; do
+        local __length_19="${ancestor_480}"
+        slice__28_v0 "${ancestor_480}" 0 "$(( ${#__length_19} - 1 ))"
+        ancestor_480="${ret_slice28_v0}"
+    done
+    while :
+    do
+        canonical__205_v0 "${ancestor_480}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_source_path211_v0=''
+            return "${__status}"
+        fi
+        local resolved_481="${ret_canonical205_v0}"
+        within__206_v0 "${resolved_481}" "${modules_477}"
+        local ret_within206_v0__176_12="${ret_within206_v0}"
+        within__206_v0 "${resolved_481}" "${destination_478}"
+        local ret_within206_v0__176_41="${ret_within206_v0}"
+        if [ "$(( ret_within206_v0__176_12 || ret_within206_v0__176_41 ))" != 0 ]; then
+            ret_validate_source_path211_v0=''
+            return 1
+        fi
+        [[ ! "${ancestor_480}" -ef "${modules_477}" ]]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_source_path211_v0=''
+            return "${__status}"
+        fi
+        [[ -L "${ancestor_480}" ]]
+        __status=$?
+        if [ "$(( __status == 0 ))" != 0 ]; then
+            local link_482=""
+            l=$(readlink "${ancestor_480}" && printf x) && link_482="${l%?x}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_validate_source_path211_v0=''
+                return "${__status}"
+            fi
+            starts_with__26_v0 "${link_482}" "/"
+            local ret_starts_with26_v0__186_20="${ret_starts_with26_v0}"
+            if [ "$(( ! ret_starts_with26_v0__186_20 ))" != 0 ]; then
+                parent__201_v0 "${ancestor_480}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_validate_source_path211_v0=''
+                    return "${__status}"
+                fi
+                local ret_parent201_v0__187_45="${ret_parent201_v0}"
+                canonical__205_v0 "${ret_parent201_v0__187_45}"
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_validate_source_path211_v0=''
+                    return "${__status}"
+                fi
+                local directory_483="${ret_canonical205_v0}"
+                link_482="${directory_483}/${link_482}"
+            fi
+            validate_source_path__211_v0 "${link_482}" "${modules_477}" "${destination_478}" "$(( depth_479 + 1 ))"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_validate_source_path211_v0=''
+                return "${__status}"
+            fi
+        fi
+        if [ "$(( $([ "_${ancestor_480}" != "_/" ]; echo $?) || $([ "_${ancestor_480}" != "_." ]; echo $?) ))" != 0 ]; then
+            break
+        fi
+        parent__201_v0 "${ancestor_480}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_validate_source_path211_v0=''
+            return "${__status}"
+        fi
+        ancestor_480="${ret_parent201_v0}"
+    done
+}
+
+# local_install(source: Text, script: Text)
+local_install__212_v0() {
+    local source_438="${1}"
+    local script_439="${2}"
+    parent__201_v0 "${script_439}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local sibling_dir_442="${ret_parent201_v0}"
+    local loader_443="${sibling_dir_442}/ccdc"
+    local module_path_444="${__MOD_DIR_5}"
+    while :
+    do
+        ends_with__27_v0 "${module_path_444}" "/"
+        local ret_ends_with27_v0__204_16="${ret_ends_with27_v0}"
+        if [ "$(( ! ret_ends_with27_v0__204_16 ))" != 0 ]; then
+            break
+        fi
+        if [ "$([ "_${module_path_444}" != "_/" ]; echo $?)" != 0 ]; then
+            ret_local_install212_v0=''
+            return 1
+        fi
+        local __length_20="${module_path_444}"
+        slice__28_v0 "${module_path_444}" 0 "$(( ${#__length_20} - 1 ))"
+        module_path_444="${ret_slice28_v0}"
+    done
+    destination_name__207_v0 "${module_path_444}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local modules_457="${ret_destination_name207_v0}"
+    destination_name__207_v0 "${__CCDC_SCRIPT_PATH_6}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local destination_458="${ret_destination_name207_v0}"
+    within__206_v0 "${destination_458}" "${modules_457}"
+    local ret_within206_v0__214_8="${ret_within206_v0}"
+    within__206_v0 "${modules_457}" "${destination_458}"
+    local ret_within206_v0__214_40="${ret_within206_v0}"
+    if [ "$(( ret_within206_v0__214_8 || ret_within206_v0__214_40 ))" != 0 ]; then
+        ret_local_install212_v0=''
+        return 1
+    fi
+    __ccdc_child=
+        __ccdc_launching=0
+        __ccdc_term_pending=0
+        trap '
+            if [[ "$__ccdc_launching" == 1 ]]; then
+                __ccdc_term_pending=1
+            else
+                trap "" TERM
+                if [[ -n "$__ccdc_child" ]]; then
+                    kill -TERM "$__ccdc_child" 2>/dev/null || :
+                    wait "$__ccdc_child" 2>/dev/null || :
+                fi
+                printf "%s\n" "INSTALL: Local Install interrupted by SIGTERM; retry from the original bundle" >&2
+                exit 143
+            fi
+        ' TERM
+    __status=$?
+    lock_local__208_v0 "${modules_457}" "${destination_458}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    validate_destination__210_v0 "${module_path_444}" 1
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    validate_destination__210_v0 "${__CCDC_SCRIPT_PATH_6}" 0
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    dir_exists__42_v0 "${source_438}"
+    local ret_dir_exists42_v0__238_12="${ret_dir_exists42_v0}"
+    file_exists__43_v0 "${loader_443}"
+    local ret_file_exists43_v0__238_38="${ret_file_exists43_v0}"
+    if [ "$(( $(( ! ret_dir_exists42_v0__238_12 )) || $(( ! ret_file_exists43_v0__238_38 )) ))" != 0 ]; then
+        ret_local_install212_v0=''
+        return 1
+    fi
+    canonical__205_v0 "${source_438}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local source_dir_475="${ret_canonical205_v0}"
+    within__206_v0 "${modules_457}" "${source_dir_475}"
+    local ret_within206_v0__242_8="${ret_within206_v0}"
+    within__206_v0 "${destination_458}" "${source_dir_475}"
+    local ret_within206_v0__242_39="${ret_within206_v0}"
+    if [ "$(( ret_within206_v0__242_8 || ret_within206_v0__242_39 ))" != 0 ]; then
+        ret_local_install212_v0=''
+        return 1
+    fi
+    validate_source_path__211_v0 "${source_438}" "${modules_457}" "${destination_458}" 0
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    validate_source_path__211_v0 "${script_439}" "${modules_457}" "${destination_458}" 0
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    validate_source_path__211_v0 "${loader_443}" "${modules_457}" "${destination_458}" 0
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    validate_bash__203_v0 "${loader_443}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    entries__200_v0 "${source_438}"
+    local files_488=("${ret_entries200_v0[@]}")
+    validate_local_modules__204_v0 files_488[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    for file_491 in "${files_488[@]}"; do
+        validate_source_path__211_v0 "${file_491}" "${modules_457}" "${destination_458}" 0
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_local_install212_v0=''
+            return "${__status}"
+        fi
+    done
+    file_exists__43_v0 "${destination_458}"
+    local has_loader_492="${ret_file_exists43_v0}"
+    dir_exists__42_v0 "${modules_457}"
+    local has_modules_493="${ret_dir_exists42_v0}"
+    local leftover_494="${has_loader_492}"
+    if [ "${has_modules_493}" != 0 ]; then
+        entries__200_v0 "${modules_457}"
+        local __length_23=("${ret_entries200_v0[@]}")
+        if [ "$(( ${#__length_23[@]} > 0 ))" != 0 ]; then
+            leftover_494=1
+        fi
+    fi
+    if [ "${leftover_494}" != 0 ]; then
+        local array_24=()
+        printf__163_v0 "We found leftover artifacts. Do you want to replace them? [y/N]" array_24[@]
+        local answer_497=""
+        IFS= read -r answer_497
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_local_install212_v0=''
+            return "${__status}"
+        fi
+        lowercase__15_v0 "${answer_497}"
+        local choice_499="${ret_lowercase15_v0}"
+        if [ "$(( $([ "_${choice_499}" == "_y" ]; echo $?) && $([ "_${choice_499}" == "_yes" ]; echo $?) ))" != 0 ]; then
+            ret_local_install212_v0=''
+            return 1
+        fi
+    fi
+    rm --help 2>&1 | grep -q -- --one-file-system
+    __status=$?
+    local gnu_500="$(( __status == 0 ))"
+    if [ "${has_loader_492}" != 0 ]; then
+        local array_25=("rm" "--" "${destination_458}")
+        run_local_change__209_v0 array_25[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_local_install212_v0=''
+            return "${__status}"
+        fi
+    fi
+    if [ "${has_modules_493}" != 0 ]; then
+        if [ "${gnu_500}" != 0 ]; then
+            local array_26=("rm" "-r" "--one-file-system" "--preserve-root=all" "--" "${modules_457}")
+            run_local_change__209_v0 array_26[@]
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_local_install212_v0=''
+                return "${__status}"
+            fi
+        else
+            ! awk -v d="${modules_457}/" 'index($2 "/", d) == 1 { f = 1 } END { exit !f }' /proc/mounts
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_local_install212_v0=''
+                return "${__status}"
+            fi
+            local array_27=("rm" "-r" "--" "${modules_457}")
+            run_local_change__209_v0 array_27[@]
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_local_install212_v0=''
+                return "${__status}"
+            fi
+        fi
+    fi
+    parent__201_v0 "${destination_458}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local destination_parent_504="${ret_parent201_v0}"
+    local array_28=("mkdir" "-p" "--" "${destination_parent_504}")
+    run_local_change__209_v0 array_28[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local array_29=("install" "-d" "-o" "root" "-g" "root" "-m" "755" "--" "${modules_457}")
+    run_local_change__209_v0 array_29[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    local copy_modules_505=("install" "-o" "root" "-g" "root" "-m" "644" "--")
+    for file_506 in "${files_488[@]}"; do
+        copy_modules_505+=("${file_506}")
+    done
+    copy_modules_505+=("${modules_457}/")
+    run_local_change__209_v0 copy_modules_505[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+    if [ "$(( ! gnu_500 ))" != 0 ]; then
+        [[ ! -d "${destination_458}" ]]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_local_install212_v0=''
+            return "${__status}"
+        fi
+        local array_35=("install" "-o" "root" "-g" "root" "-m" "755" "--" "${loader_443}" "${destination_458}")
+        run_local_change__209_v0 array_35[@]
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_local_install212_v0=''
+            return "${__status}"
+        fi
+        ret_local_install212_v0=''
+        return 0
+    fi
+    local array_36=("install" "-T" "-o" "root" "-g" "root" "-m" "755" "--" "${loader_443}" "${destination_458}")
+    run_local_change__209_v0 array_36[@]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_local_install212_v0=''
+        return "${__status}"
+    fi
+}
+
+# prepare_remote(temp_path: Text)
+prepare_remote__213_v0() {
+    local temp_path_648="${1}"
+    parent__201_v0 "${__MOD_DIR_5}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+    local ccdc_dir_649="${ret_parent201_v0}"
+    validate_bash__203_v0 "${temp_path_648}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+    chmod 755 "${temp_path_648}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+    install -d -o root -g root -m 755 -- "${ccdc_dir_649}" "${__MOD_DIR_5}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+    find "${__MOD_DIR_5}" -maxdepth 1 -type f -exec chown root:root -- {\} +
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+    find "${__MOD_DIR_5}" -maxdepth 1 -type f -exec chmod 644 -- {\} +
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_prepare_remote213_v0=''
+        return "${__status}"
+    fi
+}
+
+# command_available(name: Text)
+command_available__214_v0() {
+    local name_29="${1}"
+    command -v "${name_29}" > /dev/null
+    __status=$?
+    ret_command_available214_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# download_remote(url: Text, temp_path: Text, has_curl: Bool)
+download_remote__215_v0() {
+    local url_633="${1}"
+    local temp_path_634="${2}"
+    local has_curl_635="${3}"
+    if [ "${has_curl_635}" != 0 ]; then
+        log__0_v0 "INSTALL: Using curl" 1
+        curl --fail --silent --show-error --location --output "${temp_path_634}" "${url_633}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_download_remote215_v0=''
+            return "${__status}"
+        fi
+    else
+        log__0_v0 "INSTALL: Using wget" 1
+        wget --quiet --output-document="${temp_path_634}" "${url_633}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_download_remote215_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# remote_install(user_id: Text)
+remote_install__216_v0() {
+    local user_id_619="${1}"
+    log__0_v0 "INSTALL: Starting installation" 0
+    log__0_v0 "INSTALL: Effective user ID = ${user_id_619}" 2
+    log__0_v0 "INSTALL: Checking download tools" 1
+    command_available__214_v0 "curl"
+    local has_curl_623="${ret_command_available214_v0}"
+    command_available__214_v0 "wget"
+    local has_wget_624="${ret_command_available214_v0}"
+    log__0_v0 "INSTALL: curl available = ${has_curl_623}; wget available = ${has_wget_624}" 2
+    if [ "$(( $(( ! has_curl_623 )) && $(( ! has_wget_624 )) ))" != 0 ]; then
+        error__1_v0 "Install curl or wget before running this installer"
+        ret_remote_install216_v0=''
+        return 1
+    fi
+    parent__201_v0 "${__CCDC_SCRIPT_PATH_6}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_remote_install216_v0=''
+        return "${__status}"
+    fi
+    local script_dir_625="${ret_parent201_v0}"
+    log__0_v0 "INSTALL: Loader destination = ${__CCDC_SCRIPT_PATH_6}" 2
+    dir_create__48_v0 "${script_dir_625}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_627="${__status}"
+        error__1_v0 "INSTALL: Failed to create ${script_dir_625} (exit ${code_627})"
+        ret_remote_install216_v0=''
+        return "${code_627}"
+    fi
+    local command_37
+    command_37="$(mktemp "${script_dir_625}/.ccdc.XXXXXX")"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_628="${__status}"
+        error__1_v0 "INSTALL: Failed to create a temporary download in ${script_dir_625} (exit ${code_628})"
+        ret_remote_install216_v0=''
+        return "${code_628}"
+    fi
+    local temp_path_629="${command_37}"
+    log__0_v0 "INSTALL: Temporary download = ${temp_path_629}" 2
+    build_url__68_v0 "ccdc"
+    local url_632="${ret_build_url68_v0}"
+    log__0_v0 "INSTALL: Downloading ${url_632}" 0
+    download_remote__215_v0 "${url_632}" "${temp_path_629}" "${has_curl_623}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_636="${__status}"
+        rm -f -- "${temp_path_629}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_remote_install216_v0=''
+            return "${__status}"
+        fi
+        error__1_v0 "INSTALL: Failed to download ${url_632} (exit ${code_636}); the existing loader was not replaced"
+        ret_remote_install216_v0=''
+        return "${code_636}"
+    fi
+    pin_loader__199_v0 "${temp_path_629}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_647="${__status}"
+        rm -f -- "${temp_path_629}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_remote_install216_v0=''
+            return "${__status}"
+        fi
+        error__1_v0 "INSTALL: The existing loader was not replaced"
+        ret_remote_install216_v0=''
+        return "${code_647}"
+    fi
+    log__0_v0 "INSTALL: Validating Bash and preparing directories" 1
+    log__0_v0 "INSTALL: Module directory = ${__MOD_DIR_5}; directory mode = 755; loader mode = 755" 2
+    prepare_remote__213_v0 "${temp_path_629}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_650="${__status}"
+        rm -f -- "${temp_path_629}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_remote_install216_v0=''
+            return "${__status}"
+        fi
+        error__1_v0 "INSTALL: Could not prepare the loader or module directory (exit ${code_650}); the existing loader was not replaced"
+        ret_remote_install216_v0=''
+        return "${code_650}"
+    fi
+    log__0_v0 "INSTALL: Installing loader at ${__CCDC_SCRIPT_PATH_6}" 0
+    mv -fT -- "${temp_path_629}" "${__CCDC_SCRIPT_PATH_6}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_651="${__status}"
+        rm -f -- "${temp_path_629}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_remote_install216_v0=''
+            return "${__status}"
+        fi
+        error__1_v0 "Could not install ccdc at ${__CCDC_SCRIPT_PATH_6}"
+        ret_remote_install216_v0=''
+        return "${code_651}"
+    fi
+    echo "Successfully installed ccdc at ${__CCDC_SCRIPT_PATH_6}"
+    echo "Modules directory: ${__MOD_DIR_5}"
+    echo "Run ccdc -h to view usage"
+}
+
+typeset -r args_23=("$0" "$@")
+command_39="$(id -u)"
+__status=$?
+if [ "${__status}" != 0 ]; then
+code_24="${__status}"
+    error__1_v0 "INSTALL: Could not determine effective user ID (exit ${code_24})"
+    exit "${code_24}"
+fi
+user_id_27="${command_39}"
+if [ "$([ "_${user_id_27}" == "_0" ]; echo $?)" != 0 ]; then
+    command_available__214_v0 "sudo"
+    ret_command_available214_v0__393_16="${ret_command_available214_v0}"
+    if [ "$(( ! ret_command_available214_v0__393_16 ))" != 0 ]; then
+        error__1_v0 "INSTALL: sudo is required to install ccdc"
+        exit 1
+    fi
+    sudo -v
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_30="${__status}"
+        error__1_v0 "INSTALL: Could not obtain sudo access (exit ${code_30})"
+        exit "${code_30}"
+    fi
+    exec sudo -- bash "$0" "$@"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_31="${__status}"
+        error__1_v0 "INSTALL: Could not restart with sudo (exit ${code_31})"
+        exit "${code_31}"
+    fi
+fi
+__length_40=("${args_23[@]}")
+if [ "$(( ${#__length_40[@]} > 1 ))" != 0 ]; then
+    __length_41=("${args_23[@]}")
+    if [ "$(( $([ "_${args_23[1]?"Index out of bounds (at src/install-experimental.ab:407:17)"}" == "_--local" ]; echo $?) || $(( ${#__length_41[@]} != 3 )) ))" != 0 ]; then
+        error__1_v0 "INSTALL: Usage: install [--local MODULE_DIR]"
+        exit 1
+    fi
+    local_install__212_v0 "${args_23[2]?"Index out of bounds (at src/install-experimental.ab:411:28)"}" "${args_23[0]?"Index out of bounds (at src/install-experimental.ab:411:37)"}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_507="${__status}"
+        error__1_v0 "INSTALL: Local installation failed"
+        exit "${code_507}"
+    fi
+    echo "Successfully installed ccdc at ${__CCDC_SCRIPT_PATH_6}"
+else
+    remote_install__216_v0 "${user_id_27}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi

@@ -1,0 +1,1342 @@
+#!/usr/bin/env bash
+
+if [ -n "$ZSH_VERSION" ]; then
+    EXEC_SHELL="zsh"
+    IFS='.' read -A EXEC_SHELL_VERSION <<< "$ZSH_VERSION"
+elif [ -n "$KSH_VERSION" ]; then
+    EXEC_SHELL="ksh"
+    __exec_shell_version="${.sh.version##*/}"
+    IFS='.' read -a EXEC_SHELL_VERSION <<< "${__exec_shell_version%% *}"
+else
+    EXEC_SHELL="bash"
+    EXEC_SHELL_VERSION=("${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}")
+fi
+# split(text: Text, delimiter: Text)
+split__4_v0() {
+    local text_273="${1}"
+    local delimiter_274="${2}"
+    local result_275=()
+    if [ "$([ "_${EXEC_SHELL}" != "_zsh" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_274}" read -rd '' -A result_275 < <(printf %s "$text_273")
+        __status=$?
+    elif [ "$([ "_${EXEC_SHELL}" != "_ksh" ]; echo $?)" != 0 ]; then
+        if [ "$([ "_${delimiter_274}" != "_
+" ]; echo $?)" != 0 ]; then
+            while read -r -d $'\n'; do result_275+=("$REPLY"); done < <(echo "$text_273")
+            __status=$?
+        else
+            IFS="${delimiter_274}" read -rd '' -a result_275 < <(printf %s "$text_273")
+            __status=$?
+        fi
+    elif [ "$([ "_${EXEC_SHELL}" != "_bash" ]; echo $?)" != 0 ]; then
+        IFS="${delimiter_274}" read -rd '' -a result_275 < <(printf %s "$text_273")
+        __status=$?
+    fi
+    ret_split4_v0=("${result_275[@]}")
+    return 0
+}
+
+# split_lines(text: Text)
+split_lines__5_v0() {
+    local text_370="${1}"
+    split__4_v0 "${text_370}" "
+"
+    ret_split_lines5_v0=("${ret_split4_v0[@]}")
+    return 0
+}
+
+# trim(text: Text)
+trim__10_v0() {
+    local text_372="${1}"
+    local result_373=""
+    result_373="${text_372#${text_372%%[![:space:]]*}}"
+    __status=$?
+    result_373="${result_373%${result_373##*[![:space:]]}}"
+    __status=$?
+    ret_trim10_v0="${result_373}"
+    return 0
+}
+
+# starts_with(text: Text, prefix: Text)
+starts_with__22_v0() {
+    local text_101="${1}"
+    local prefix_102="${2}"
+    [[ "${text_101}" == "${prefix_102}"* ]]
+    __status=$?
+    ret_starts_with22_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# require_root()
+require_root__87_v0() {
+    local command_1
+    command_1="$(id -u)"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_require_root87_v0=''
+        return "${__status}"
+    fi
+    local uid_106="${command_1}"
+    if [ "$([ "_${uid_106}" == "_0" ]; echo $?)" != 0 ]; then
+        echo "Run this action as root or with sudo."
+        ret_require_root87_v0=''
+        return 1
+    fi
+}
+
+__LOG_ROOT_15="/var/ccdc"
+printing_module_16=""
+printing_verbose_17=0
+printing_log_to_file_18=1
+# configure_printing(module_name: Text, verbose: Bool, log_to_file: Bool)
+configure_printing__96_v0() {
+    local module_name_60="${1}"
+    local verbose_61="${2}"
+    local log_to_file_62="${3}"
+    local module_pattern_63="^[A-Za-z0-9][A-Za-z0-9_-]*\$"
+    [[ "${module_name_60}" =~ ${module_pattern_63} ]]
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        echo "[ERROR] Invalid module name for printing: ${module_name_60}"
+        ret_configure_printing96_v0=''
+        return 1
+    fi
+    printing_module_16="${module_name_60}"
+    printing_verbose_17="${verbose_61}"
+    printing_log_to_file_18="${log_to_file_62}"
+}
+
+# print(message: Text, kind: Text)
+print__97_v0() {
+    local message_92="${1}"
+    local kind_93="${2}"
+    if [ "$([ "_${printing_module_16}" != "_" ]; echo $?)" != 0 ]; then
+        echo "[ERROR] Call configure_printing before printing a module message."
+        ret_print97_v0=''
+        return 1
+    fi
+    local color_94="36"
+    if [ "$(( $([ "_${kind_93}" != "_INFO" ]; echo $?) || $([ "_${kind_93}" != "_VERBOSE" ]; echo $?) ))" != 0 ]; then
+        :
+    elif [ "$([ "_${kind_93}" != "_SUCCESS" ]; echo $?)" != 0 ]; then
+        color_94="32"
+    elif [ "$([ "_${kind_93}" != "_WARNING" ]; echo $?)" != 0 ]; then
+        color_94="33"
+    elif [ "$([ "_${kind_93}" != "_ERROR" ]; echo $?)" != 0 ]; then
+        color_94="31"
+    elif [ "$(( $([ "_${kind_93}" != "_HEADER" ]; echo $?) || $([ "_${kind_93}" != "_BANNER" ]; echo $?) ))" != 0 ]; then
+        color_94="1;34"
+    else
+        echo "[ERROR] Invalid print kind: ${kind_93}"
+        ret_print97_v0=''
+        return 1
+    fi
+    local path_95="${__LOG_ROOT_15}""/""${printing_module_16}"".log"
+    local show_96
+    show_96="$(( $([ "_${kind_93}" == "_VERBOSE" ]; echo $?) || printing_verbose_17 ))"
+    (
+        # ANSI sequences use ASCII bytes. Keep regex ranges independent of the
+        # the calling shell locale. The change stays here; message bytes are kept.
+        export LC_ALL=C
+        ccdc_print_message="${message_92}"
+        ccdc_print_ansi=$'\033''[[][0-?]*[ -/]*[@-~]'
+        while [[ "$ccdc_print_message" =~ $ccdc_print_ansi ]]; do
+            ccdc_print_message=${ccdc_print_message/"${BASH_REMATCH[0]}"/}
+        done
+        # Never carry incoming escape/control sequences into a plain logfile.
+        ccdc_print_message=${ccdc_print_message//$'\033'/}
+        ccdc_print_message=${ccdc_print_message//$'\r'/}
+        while IFS= read -r ccdc_print_line; do
+            if [ "${show_96}" = 1 ]; then
+                if [ "${kind_93}" = BANNER ]; then
+                    if [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                        printf '\033[1;34m=== %s ===\033[0m
+' "$ccdc_print_line" || exit $?
+                    else
+                        printf '=== %s ===
+' "$ccdc_print_line" || exit $?
+                    fi
+                elif [[ -t 1 && -z "${NO_COLOR+x}" ]]; then
+                    printf '\033[%sm[%s]\033[0m %s
+' "${color_94}" "${kind_93}" "$ccdc_print_line" || exit $?
+                else
+                    printf '[%s] %s
+' "${kind_93}" "$ccdc_print_line" || exit $?
+                fi
+            fi
+        done <<< "$ccdc_print_message"
+        if [ "${printing_log_to_file_18}" != 1 ]; then exit 0; fi
+        ccdc_print_stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ') || exit $?
+        umask 077
+        test ! -L "${__LOG_ROOT_15}" &&
+        (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+        mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+        test ! -L "${path_95}" && (test ! -e "${path_95}" || test -f "${path_95}") &&
+        touch "${path_95}" && chmod 600 "${path_95}" || exit 1
+        while IFS= read -r ccdc_print_line; do
+            if [ "${kind_93}" = BANNER ]; then
+                printf '%s === %s ===
+' "$ccdc_print_stamp" "$ccdc_print_line" >> "${path_95}" || exit $?
+            else
+                printf '%s [%s] %s
+' "$ccdc_print_stamp" "${kind_93}" "$ccdc_print_line" >> "${path_95}" || exit $?
+            fi
+        done <<< "$ccdc_print_message"
+    )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_97="${__status}"
+        echo "[ERROR] Cannot print or append module log: ${path_95}"
+        ret_print97_v0=''
+        return "${code_97}"
+    fi
+}
+
+# print_info(message: Text)
+print_info__98_v0() {
+    local message_108="${1}"
+    print__97_v0 "${message_108}" "INFO"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_info98_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_success(message: Text)
+print_success__99_v0() {
+    local message_402="${1}"
+    print__97_v0 "${message_402}" "SUCCESS"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_success99_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_warning(message: Text)
+print_warning__100_v0() {
+    local message_113="${1}"
+    print__97_v0 "${message_113}" "WARNING"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_warning100_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_error(message: Text)
+print_error__101_v0() {
+    local message_104="${1}"
+    print__97_v0 "${message_104}" "ERROR"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_error101_v0=''
+        return "${__status}"
+    fi
+}
+
+# print_banner(message: Text)
+print_banner__103_v0() {
+    local message_91="${1}"
+    print__97_v0 "${message_91}" "BANNER"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_banner103_v0=''
+        return "${__status}"
+    fi
+}
+
+__OS_SUDO_GROUP_32="wheel"
+__OS_DOAS_34=0
+os_detected_38=0
+# os_detect()
+os_detect__112_v0() {
+    if [ "${os_detected_38}" != 0 ]; then
+        ret_os_detect112_v0=''
+        return 0
+    fi
+    os_detected_38=1
+    local command_2
+    command_2="$(:; (
+have() { command -v "$1" >/dev/null 2>&1; }
+osr() { sed -n "s/^$1=//p" /etc/os-release 2>/dev/null | head -1 | tr -d '"|'; }
+id_=$(osr ID); like=$(osr ID_LIKE); pretty=$(osr PRETTY_NAME); ver=$(osr VERSION_ID)
+[ -z "$pretty" ] && [ -f /etc/redhat-release ] && pretty=$(head -1 /etc/redhat-release | tr -d '|')
+[ -z "$pretty" ] && [ -f /etc/alpine-release ] && pretty="Alpine $(cat /etc/alpine-release)"
+[ -z "$pretty" ] && pretty="$(uname -s) (unknown distro)"
+case " $id_ $like " in
+  *" alpine "*) fam=alpine;;
+  *" debian "*|*" ubuntu "*) fam=debian;;
+  *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*|*" amzn "*) fam=rhel;;
+  *" suse "*|*" opensuse "*|*" sles "*) fam=suse;;
+  *" arch "*|*" manjaro "*) fam=arch;;
+  *) fam=unknown
+     [ -f /etc/redhat-release ] && fam=rhel; [ -f /etc/debian_version ] && fam=debian; [ -f /etc/alpine-release ] && fam=alpine;;
+esac
+case "$fam" in
+  debian) pkg=dpkg;; rhel|suse) pkg=rpm;; alpine) pkg=apk;; arch) pkg=pacman;;
+  *) pkg=none; have dpkg && [ -d /var/lib/dpkg/info ] && pkg=dpkg; have rpm && [ "$pkg" = none ] && pkg=rpm
+     [ -f /lib/apk/db/installed ] && pkg=apk; have pacman && [ "$pkg" = none ] && pkg=pacman;;
+esac
+pm=none; for x in apt-get dnf yum apk zypper pacman; do have "$x" && { pm=$x; break; }; done
+[ "$fam" = rhel ] && have dnf && pm=dnf
+if [ -d /run/systemd/system ]; then init=systemd
+elif have rc-service || [ -x /sbin/openrc-run ] || [ -x /sbin/openrc ]; then init=openrc
+else init=sysv; fi
+bb=0; case "$(readlink -f "$(command -v ls)" 2>/dev/null)" in *busybox*) bb=1;; esac
+mac=none
+if have getenforce && [ -n "$(getenforce 2>/dev/null)" ] && [ "$(getenforce 2>/dev/null)" != Disabled ]; then mac=selinux
+elif [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ]; then mac=apparmor; fi
+fwmgr=none
+if have firewall-cmd && timeout 5 firewall-cmd --state 2>/dev/null | grep -q running; then fwmgr=firewalld
+elif have ufw && timeout 5 ufw status 2>/dev/null | grep -qi 'status: active'; then fwmgr=ufw; fi
+sshd=$(command -v sshd 2>/dev/null); [ -z "$sshd" ] && [ -x /usr/sbin/sshd ] && sshd=/usr/sbin/sshd
+sshsvc=sshd
+if [ -f /lib/systemd/system/ssh.service ] || [ -f /usr/lib/systemd/system/ssh.service ] || { [ -x /etc/init.d/ssh ] && [ ! -x /etc/init.d/sshd ]; }; then sshsvc=ssh; fi
+if [ -z "$sshd" ] && have dropbear; then sshsvc=dropbear; sshd=none; fi
+[ -z "$sshd" ] && sshd=none
+nologin=/sbin/nologin; [ -x /usr/sbin/nologin ] && nologin=/usr/sbin/nologin; [ -x "$nologin" ] || nologin=/bin/false
+grp_exists() { grep -q "^$1:" /etc/group 2>/dev/null; }
+admins=""; for x in wheel sudo admin; do grp_exists "$x" && admins="$admins $x"; done
+admins=${admins# }; [ -z "$admins" ] && admins=none
+case "$fam" in debian) sudogrp=sudo;; *) sudogrp=wheel;; esac
+grp_exists "$sudogrp" || { [ "$admins" != none ] && sudogrp=${admins%% *}; }
+doas=0; { have doas || [ -f /etc/doas.conf ] || [ -d /etc/doas.d ]; } && doas=1
+journal=0; [ "$init" = systemd ] && have journalctl && journal=1
+authlog=none; for x in /var/log/auth.log /var/log/secure /var/log/messages; do [ -s "$x" ] && { authlog=$x; break; }; done
+uidmin=$(awk '/^UID_MIN/{print $2}' /etc/login.defs 2>/dev/null); uidmin=${uidmin:-1000}
+printf '%s|' "$fam" "${id_:-unknown}" "$pretty" "${ver:-none}" "$pkg" "$pm" "$init" "$bb" "$mac" "$fwmgr" "$sshd" "$sshsvc" "$nologin" "$sudogrp" "$admins" "$doas" "$journal" "$authlog" "$uidmin"
+echo end
+        ))"
+    __status=$?
+    local raw_272="${command_2}"
+    split__4_v0 "${raw_272}" "|"
+    local f_276=("${ret_split4_v0[@]}")
+    local __length_3=("${f_276[@]}")
+    if [ "$(( ${#__length_3[@]} < 20 ))" != 0 ]; then
+        ret_os_detect112_v0=''
+        return 0
+    fi
+    __OS_BUSYBOX_26="$([ "_${f_276[7]?"Index out of bounds (at src/modules/../utils/os.ab:121:20)"}" != "_1" ]; echo $?)"
+    __OS_SUDO_GROUP_32="${f_276[13]?"Index out of bounds (at src/modules/../utils/os.ab:127:23)"}"
+    __OS_DOAS_34="$([ "_${f_276[15]?"Index out of bounds (at src/modules/../utils/os.ab:129:17)"}" != "_1" ]; echo $?)"
+    __OS_JOURNAL_35="$([ "_${f_276[16]?"Index out of bounds (at src/modules/../utils/os.ab:130:20)"}" != "_1" ]; echo $?)"
+    local uid_min_277="${f_276[18]?"Index out of bounds (at src/modules/../utils/os.ab:132:23)"}"
+    [[ "${uid_min_277}" =~ ^[0-9]+$ ]]
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        :
+    fi
+}
+
+# have(command: Text)
+have__114_v0() {
+    local command_285="${1}"
+    command -v -- "${command_285}" > /dev/null 2>&1
+    __status=$?
+    ret_have114_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# nonempty_lines(text: Text)
+nonempty_lines__121_v0() {
+    local text_374="${1}"
+    local result_375=()
+    split_lines__5_v0 "${text_374}"
+    local ret_split_lines5_v0__8_17=("${ret_split_lines5_v0[@]}")
+    for line_376 in "${ret_split_lines5_v0__8_17[@]}"; do
+        trim__10_v0 "${line_376}"
+        local ret_trim10_v0__8_40="${ret_trim10_v0}"
+        if [ "$([ "_${ret_trim10_v0__8_40}" == "_" ]; echo $?)" != 0 ]; then
+            trim__10_v0 "${line_376}"
+            local ret_trim10_v0__8_69="${ret_trim10_v0}"
+            result_375+=("${ret_trim10_v0__8_69}")
+        fi
+    done
+    ret_nonempty_lines121_v0=("${result_375[@]}")
+    return 0
+}
+
+# login_users()
+login_users__122_v0() {
+    local command_8
+    command_8="$(:; (
+awk -F: '$7!~/(nologin|false|sync|shutdown|halt)$/ && $7!="" {print $1}' /etc/passwd
+        ))"
+    __status=$?
+    nonempty_lines__121_v0 "${command_8}"
+    ret_login_users122_v0=("${ret_nonempty_lines121_v0[@]}")
+    return 0
+}
+
+# user_exists(user: Text)
+user_exists__123_v0() {
+    local user_283="${1}"
+    id -- "${user_283}" > /dev/null 2>&1
+    __status=$?
+    ret_user_exists123_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# group_exists(group: Text)
+group_exists__125_v0() {
+    local group_289="${1}"
+    grep -q "^${group_289}:" /etc/group 2>/dev/null
+    __status=$?
+    ret_group_exists125_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# group_grants_root(group: Text)
+group_grants_root__128_v0() {
+    local group_294="${1}"
+    :; (
+g="${group_294}"
+# A doas rule is no help to someone who types sudo, so check the tool that is installed.
+if command -v sudo >/dev/null 2>&1; then grep -qsE "^[[:space:]]*%$g[[:space:]]" /etc/sudoers /etc/sudoers.d/*
+else grep -qsE "^[[:space:]]*permit[^#]*:$g([[:space:]]|$)" /etc/doas.conf /etc/doas.d/*.conf; fi
+        )
+    __status=$?
+    ret_group_grants_root128_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# user_add(user: Text)
+user_add__131_v0() {
+    local user_284="${1}"
+    have__114_v0 "useradd"
+    local ret_have114_v0__78_8="${ret_have114_v0}"
+    if [ "${ret_have114_v0__78_8}" != 0 ]; then
+        sh=/bin/bash; [ -x $sh ] || sh=/bin/sh; useradd -m -s "$sh" -- "${user_284}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_user_add131_v0=''
+            return "${__status}"
+        fi
+    else
+        sh=/bin/bash; [ -x $sh ] || sh=/bin/sh; adduser -D -s "$sh" "${user_284}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_user_add131_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# group_add(group: Text)
+group_add__132_v0() {
+    local group_288="${1}"
+    group_exists__125_v0 "${group_288}"
+    local ret_group_exists125_v0__86_8="${ret_group_exists125_v0}"
+    if [ "${ret_group_exists125_v0__86_8}" != 0 ]; then
+        ret_group_add132_v0=''
+        return 0
+    fi
+    have__114_v0 "groupadd"
+    local ret_have114_v0__87_8="${ret_have114_v0}"
+    if [ "${ret_have114_v0__87_8}" != 0 ]; then
+        groupadd -- "${group_288}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_group_add132_v0=''
+            return "${__status}"
+        fi
+    else
+        addgroup "${group_288}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_group_add132_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# group_add_user(user: Text, group: Text)
+group_add_user__133_v0() {
+    local user_291="${1}"
+    local group_292="${2}"
+    have__114_v0 "usermod"
+    local ret_have114_v0__92_9="${ret_have114_v0}"
+    have__114_v0 "gpasswd"
+    local ret_have114_v0__93_9="${ret_have114_v0}"
+    if [ "${ret_have114_v0__92_9}" != 0 ]; then
+        usermod -aG "${group_292}" -- "${user_291}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_group_add_user133_v0=''
+            return "${__status}"
+        fi
+    elif [ "${ret_have114_v0__93_9}" != 0 ]; then
+        gpasswd -a "${user_291}" "${group_292}" > /dev/null
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_group_add_user133_v0=''
+            return "${__status}"
+        fi
+    else
+        addgroup "${user_291}" "${group_292}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_group_add_user133_v0=''
+            return "${__status}"
+        fi
+    fi
+}
+
+# set_password(user: Text, password: Text)
+set_password__136_v0() {
+    local user_399="${1}"
+    local password_400="${2}"
+    os_detect__112_v0 
+    :; (
+# Ask the program itself, not the distro: Alpine can have BusyBox's chpasswd or the shadow package's,
+# and the shadow one is refused by PAM there unless it is told to write the hash itself (-c).
+u="${user_399}"; p="${password_400}"
+case "$(readlink -f "$(command -v chpasswd)" 2>/dev/null)" in
+  */busybox*) printf '%s:%s\n' "$u" "$p" | chpasswd -c sha512;;
+  *) printf '%s:%s\n' "$u" "$p" | chpasswd 2>/dev/null || printf '%s:%s\n' "$u" "$p" | chpasswd -c SHA512 2>/dev/null || printf '%s:%s\n' "$u" "$p" | chpasswd;;
+esac
+        )
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_set_password136_v0=''
+        return "${__status}"
+    fi
+}
+
+__WORDLIST_GZ_B64_44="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"
+__WORDLIST_SHA256_45="6d557f0693958fb5e650b68b5bee585eb82cf4da32965505c789e924743bc522"
+# zulu_password(seed: Text, user: Text)
+zulu_password__144_v0() {
+    local seed_393="${1}"
+    local user_394="${2}"
+    local command_9
+    command_9="$(:; (
+mapfile -t words < <(printf '%s' "${__WORDLIST_GZ_B64_44}" | base64 -d | gzip -dc)
+if [ "$(printf '%s\n' "${words[@]}" | sha256sum | cut -d' ' -f1)" != "${__WORDLIST_SHA256_45}" ]; then
+  echo "[ERROR] The built-in wordlist is damaged: this copy of the module was changed." >&2; exit 1
+fi
+b=$(( ${#words[@]} - 1 ))
+hash=$(printf '%s' "${seed_393}${user_394}" | md5sum)
+pw=""
+for i in 0 4 8 12 16; do
+  hex=${hash:$i:4}; dec=$((16#$hex))
+  idx=$(awk -v x="$dec" -v b="$b" 'BEGIN{printf(int((0+((x-0)*(b-0))/(65535-0))))}')
+  [ "$i" -ne 0 ] && pw+="-"
+  pw+=${words[idx]}
+done
+printf '%s1' "$pw"
+        ))"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_zulu_password144_v0=''
+        return "${__status}"
+    fi
+    ret_zulu_password144_v0="${command_9}"
+    return 0
+}
+
+__CHANGES_LOG_47="/var/ccdc/changes.log"
+# state_dir(sub: Text)
+state_dir__146_v0() {
+    local sub_124="${1}"
+    local path_125="${__LOG_ROOT_15}"
+    if [ "$([ "_${sub_124}" == "_" ]; echo $?)" != 0 ]; then
+        path_125="${__LOG_ROOT_15}""/""${sub_124}"
+    fi
+    umask 077
+      test ! -L "${__LOG_ROOT_15}" && (test ! -e "${__LOG_ROOT_15}" || test -d "${__LOG_ROOT_15}") &&
+      mkdir -p -- "${__LOG_ROOT_15}" && chmod 700 "${__LOG_ROOT_15}" &&
+      test ! -L "${path_125}" && mkdir -p -- "${path_125}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_126="${__status}"
+        echo "[ERROR] Cannot prepare state directory ${path_125}"
+        ret_state_dir146_v0=''
+        return "${code_126}"
+    fi
+    ret_state_dir146_v0="${path_125}"
+    return 0
+}
+
+# timestamp()
+timestamp__147_v0() {
+    local command_10
+    command_10="$(date '+%Y%m%d-%H%M%S')"
+    __status=$?
+    ret_timestamp147_v0="${command_10}"
+    return 0
+}
+
+# note_change(module_name: Text, message: Text)
+note_change__149_v0() {
+    local module_name_122="${1}"
+    local message_123="${2}"
+    state_dir__146_v0 ""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_note_change149_v0=''
+        return 0
+    fi
+    printf '%s %s: %s
+' "$(date '+%F %T')" "${module_name_122}" "$(printf '%s' "${message_123}" | tr '
+' '  ')" >> "${__CHANGES_LOG_47}"
+    __status=$?
+}
+
+__EDITS_DIR_50="/var/ccdc/edits"
+# edit_backup(module_name: Text, path: Text)
+edit_backup__159_v0() {
+    local module_name_300="${1}"
+    local path_301="${2}"
+    state_dir__146_v0 "edits"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_edit_backup159_v0=''
+        return "${__status}"
+    fi
+    local exists_302=1
+    [ -e "${path_301}" ]
+    __status=$?
+    if [ "$(( __status != 0 ))" != 0 ]; then
+        exists_302=0
+    fi
+    if [ "$(( ! exists_302 ))" != 0 ]; then
+        ret_edit_backup159_v0=""
+        return 0
+    fi
+    local command_11
+    command_11="$(printf '%s' "${path_301}" | tr -c 'A-Za-z0-9._-' '_')"
+    __status=$?
+    local name_303="${command_11}"
+    timestamp__147_v0 
+    local ret_timestamp147_v0__16_32="${ret_timestamp147_v0}"
+    local dest_304="${__EDITS_DIR_50}/${ret_timestamp147_v0__16_32}_${name_303}"
+    cp -a -- "${path_301}" "${dest_304}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_edit_backup159_v0=''
+        return "${__status}"
+    fi
+    note_change__149_v0 "${module_name_300}" "BACKUP ${path_301} -> ${dest_304}"
+    ret_edit_backup159_v0="${dest_304}"
+    return 0
+}
+
+# run_test(test: Text)
+run_test__161_v0() {
+    local test_310="${1}"
+    if [ "$([ "_${test_310}" != "_" ]; echo $?)" != 0 ]; then
+        ret_run_test161_v0=1
+        return 0
+    fi
+    timeout 60 bash -c "${test_310}" > /dev/null 2>&1
+    __status=$?
+    ret_run_test161_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# rollback(module_name: Text, path: Text, copy: Text)
+rollback__162_v0() {
+    local module_name_307="${1}"
+    local path_308="${2}"
+    local copy_309="${3}"
+    if [ "$([ "_${copy_309}" != "_" ]; echo $?)" != 0 ]; then
+        rm -f -- "${path_308}"
+        __status=$?
+    else
+        cat -- "${copy_309}" > "${path_308}"
+        __status=$?
+    fi
+    note_change__149_v0 "${module_name_307}" "ROLLBACK ${path_308} (config test failed)"
+}
+
+# ensure_newline(path: Text)
+ensure_newline__163_v0() {
+    local path_316="${1}"
+    f="${path_316}"; [ -s "$f" ] && [ "$(tail -c1 -- "$f" | od -An -c | tr -d ' ')" != '\n' ] && printf '
+' >> "$f"
+    __status=$?
+}
+
+# append_line(module_name: Text, path: Text, line: Text, test: Text)
+append_line__165_v0() {
+    local module_name_311="${1}"
+    local path_312="${2}"
+    local line_313="${3}"
+    local test_314="${4}"
+    grep -qxF -- "${line_313}" "${path_312}" 2>/dev/null
+    __status=$?
+    if [ "$(( __status == 0 ))" != 0 ]; then
+        ret_append_line165_v0=''
+        return 0
+    fi
+    edit_backup__159_v0 "${module_name_311}" "${path_312}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_append_line165_v0=''
+        return "${__status}"
+    fi
+    local copy_315="${ret_edit_backup159_v0}"
+    ensure_newline__163_v0 "${path_312}"
+    printf '%s
+' "${line_313}" >> "${path_312}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_317="${__status}"
+        rollback__162_v0 "${module_name_311}" "${path_312}" "${copy_315}"
+        ret_append_line165_v0=''
+        return "${code_317}"
+    fi
+    run_test__161_v0 "${test_314}"
+    local ret_run_test161_v0__91_12="${ret_run_test161_v0}"
+    if [ "$(( ! ret_run_test161_v0__91_12 ))" != 0 ]; then
+        rollback__162_v0 "${module_name_311}" "${path_312}" "${copy_315}"
+        echo "[ERROR] Config test failed after appending to ${path_312}; the file was restored."
+        ret_append_line165_v0=''
+        return 1
+    fi
+    note_change__149_v0 "${module_name_311}" "APPEND ${path_312}: ${line_313}"
+}
+
+# write_file(module_name: Text, path: Text, content: Text, mode: Text, test: Text)
+write_file__167_v0() {
+    local module_name_295="${1}"
+    local path_296="${2}"
+    local content_297="${3}"
+    local mode_298="${4}"
+    local test_299="${5}"
+    edit_backup__159_v0 "${module_name_295}" "${path_296}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_write_file167_v0=''
+        return "${__status}"
+    fi
+    local copy_305="${ret_edit_backup159_v0}"
+    f="${path_296}"; d=$(dirname "$f"); mkdir -p -- "$d" && t=$(mktemp "$d/.ccdc.XXXXXX") && printf '%s
+' "${content_297}" > "$t" && chmod "${mode_298}" "$t" && mv -f -- "$t" "$f"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_306="${__status}"
+        rollback__162_v0 "${module_name_295}" "${path_296}" "${copy_305}"
+        ret_write_file167_v0=''
+        return "${code_306}"
+    fi
+    run_test__161_v0 "${test_299}"
+    local ret_run_test161_v0__122_12="${ret_run_test161_v0}"
+    if [ "$(( ! ret_run_test161_v0__122_12 ))" != 0 ]; then
+        rollback__162_v0 "${module_name_295}" "${path_296}" "${copy_305}"
+        echo "[ERROR] Config test failed after writing ${path_296}; the previous file was restored."
+        ret_write_file167_v0=''
+        return 1
+    fi
+    note_change__149_v0 "${module_name_295}" "WROTE ${path_296}"
+}
+
+__MODULE_NAME_0="zulu-experimental"
+__LOG_DIR_51="/var/log/ccdc"
+__LOG_FILE_52="/var/log/ccdc/zulu.log"
+__EXPORT_USERS_53="users.txt"
+__EXCLUDED_54=("root" "ccdcuser1" "ccdcuser2")
+# print_help()
+print_help__170_v0() {
+    print_banner__103_v0 "${__MODULE_NAME_0}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_print_help170_v0=''
+        return "${__status}"
+    fi
+    echo "Usage: ccdc ${__MODULE_NAME_0} [options]"
+    echo "Default: asks for the team seed phrase and changes the password of every user with a login shell,"
+    echo "except root, ccdcuser1 and ccdcuser2."
+    echo "  -h                Show this help message"
+    echo "  -i                Initial setup: change root's password, create ccdcuser1/2, set their passwords,"
+    echo "                    and add ccdcuser1 to the admin group (sudo or wheel)"
+    echo "  -u <username>     Change the password of one user"
+    echo "  -U <users_file>   Change passwords for the newline-separated users in a file"
+    echo "  -g                Generate/print passwords only, do not change them"
+    echo "  -p <pcr_file>     Append generated passwords as 'username,password' to a PCR (CSV) file"
+    echo "The wordlist is built in, so no internet is needed. Log: ${__LOG_FILE_52}"
+}
+
+# log_line(message: Text)
+log_line__171_v0() {
+    local message_110="${1}"
+    mkdir -p "${__LOG_DIR_51}" && chmod 700 "${__LOG_DIR_51}" && printf '%s
+' "${message_110}" >> "${__LOG_FILE_52}"
+    __status=$?
+}
+
+# is_excluded(user: Text)
+is_excluded__172_v0() {
+    local user_379="${1}"
+    for name_380 in "${__EXCLUDED_54[@]}"; do
+        if [ "$([ "_${name_380}" != "_${user_379}" ]; echo $?)" != 0 ]; then
+            ret_is_excluded172_v0=1
+            return 0
+        fi
+    done
+    ret_is_excluded172_v0=0
+    return 0
+}
+
+# read_seed()
+read_seed__173_v0() {
+    while :
+    do
+        local seed_386=""
+        local again_387=""
+        IFS= read -r -s -p "Enter seed phrase: " seed_386
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            printf '%s\n' ""
+            print_error__101_v0 "No seed phrase (EOF)."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_read_seed173_v0=''
+                return "${__status}"
+            fi
+            ret_read_seed173_v0=''
+            return 1
+        fi
+        printf '%s\n' ""
+        local __length_16="${seed_386}"
+        if [ "$(( ${#__length_16} < 8 ))" != 0 ]; then
+            print_warning__100_v0 "Seed phrase must be at least 8 characters long. Please retry."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_read_seed173_v0=''
+                return "${__status}"
+            fi
+            continue
+        fi
+        IFS= read -r -s -p "Confirm seed phrase: " again_387
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            printf '%s\n' ""
+            print_error__101_v0 "No seed phrase (EOF)."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_read_seed173_v0=''
+                return "${__status}"
+            fi
+            ret_read_seed173_v0=''
+            return 1
+        fi
+        printf '%s\n' ""
+        if [ "$([ "_${seed_386}" == "_${again_387}" ]; echo $?)" != 0 ]; then
+            print_warning__100_v0 "Seed phrases do not match. Please retry."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_read_seed173_v0=''
+                return "${__status}"
+            fi
+            continue
+        fi
+        ret_read_seed173_v0="${seed_386}"
+        return 0
+    done
+    ret_read_seed173_v0=""
+    return 0
+}
+
+# interactive_passwd(user: Text)
+interactive_passwd__174_v0() {
+    local user_278="${1}"
+    print_info__98_v0 "Password for ${user_278}:"
+    __status=$?
+    for (( attempt_279=1; attempt_279 <= 3; attempt_279++ )); do
+        local code_280=0
+        passwd -- "${user_278}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+        status_code_281="${__status}"
+            code_280="${status_code_281}"
+        fi
+        if [ "$(( code_280 == 0 ))" != 0 ]; then
+            note_change__149_v0 "${__MODULE_NAME_0}" "password changed: ${user_278}"
+            ret_interactive_passwd174_v0=''
+            return 0
+        fi
+        if [ "$(( code_280 == 130 ))" != 0 ]; then
+            break
+        fi
+        if [ "$(( attempt_279 < 3 ))" != 0 ]; then
+            print_warning__100_v0 "That didn't work, and ${user_278} still has the old password. Try again ($(( attempt_279 + 1 )) of 3)."
+            __status=$?
+        fi
+done
+    print_error__101_v0 "${user_278} STILL HAS THE OLD PASSWORD. Set it now with: passwd ${user_278}"
+    __status=$?
+}
+
+# initial_change()
+initial_change__175_v0() {
+    os_detect__112_v0 
+    print_info__98_v0 "Changing root password..."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_initial_change175_v0=''
+        return "${__status}"
+    fi
+    interactive_passwd__174_v0 "root"
+    print_info__98_v0 "Creating ccdcuser1 and ccdcuser2..."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_initial_change175_v0=''
+        return "${__status}"
+    fi
+    local array_19=("ccdcuser1" "ccdcuser2")
+    for user_282 in "${array_19[@]}"; do
+        user_exists__123_v0 "${user_282}"
+        local ret_user_exists123_v0__100_12="${ret_user_exists123_v0}"
+        if [ "${ret_user_exists123_v0__100_12}" != 0 ]; then
+            print_info__98_v0 "${user_282} already exists."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_initial_change175_v0=''
+                return "${__status}"
+            fi
+        else
+            user_add__131_v0 "${user_282}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+            code_286="${__status}"
+                print_error__101_v0 "Could not create ${user_282} (exit ${code_286})."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_initial_change175_v0=''
+                    return "${__status}"
+                fi
+            fi
+            user_exists__123_v0 "${user_282}"
+            local ret_user_exists123_v0__103_16="${ret_user_exists123_v0}"
+            if [ "${ret_user_exists123_v0__103_16}" != 0 ]; then
+                note_change__149_v0 "${__MODULE_NAME_0}" "created ${user_282}"
+            fi
+        fi
+    done
+    local array_22=("ccdcuser1" "ccdcuser2")
+    for user_287 in "${array_22[@]}"; do
+        user_exists__123_v0 "${user_287}"
+        local ret_user_exists123_v0__107_12="${ret_user_exists123_v0}"
+        if [ "${ret_user_exists123_v0__107_12}" != 0 ]; then
+            interactive_passwd__174_v0 "${user_287}"
+        fi
+    done
+    print_info__98_v0 "Adding ccdcuser1 to the admin group ${__OS_SUDO_GROUP_32}..."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        ret_initial_change175_v0=''
+        return "${__status}"
+    fi
+    group_add__132_v0 "${__OS_SUDO_GROUP_32}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_290="${__status}"
+        print_warning__100_v0 "Could not create group ${__OS_SUDO_GROUP_32} (exit ${code_290})."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_initial_change175_v0=''
+            return "${__status}"
+        fi
+    fi
+    group_add_user__133_v0 "ccdcuser1" "${__OS_SUDO_GROUP_32}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_293="${__status}"
+        print_error__101_v0 "Could not add ccdcuser1 to ${__OS_SUDO_GROUP_32} (exit ${code_293})."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            ret_initial_change175_v0=''
+            return "${__status}"
+        fi
+    fi
+    group_grants_root__128_v0 "${__OS_SUDO_GROUP_32}"
+    local ret_group_grants_root128_v0__114_12="${ret_group_grants_root128_v0}"
+    if [ "$(( ! ret_group_grants_root128_v0__114_12 ))" != 0 ]; then
+        have__114_v0 "sudo"
+        local ret_have114_v0__115_12="${ret_have114_v0}"
+        if [ "${ret_have114_v0__115_12}" != 0 ]; then
+            print_warning__100_v0 "Group ${__OS_SUDO_GROUP_32} does not grant root in sudoers yet; adding /etc/sudoers.d/ccdc-admins."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                ret_initial_change175_v0=''
+                return "${__status}"
+            fi
+            install -d -m 750 /etc/sudoers.d
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_warning__100_v0 "Could not create /etc/sudoers.d."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_initial_change175_v0=''
+                    return "${__status}"
+                fi
+            fi
+            write_file__167_v0 "${__MODULE_NAME_0}" "/etc/sudoers.d/ccdc-admins" "%${__OS_SUDO_GROUP_32} ALL=(ALL:ALL) ALL" "440" "visudo -cf /etc/sudoers.d/ccdc-admins"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__101_v0 "The sudoers rule failed visudo and was removed. ccdcuser1 can use su - with the root password."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_initial_change175_v0=''
+                    return "${__status}"
+                fi
+            fi
+        else
+            if [ "${__OS_DOAS_34}" != 0 ]; then
+                append_line__165_v0 "${__MODULE_NAME_0}" "/etc/doas.d/ccdc.conf" "permit persist :${__OS_SUDO_GROUP_32}" ""
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    print_error__101_v0 "Could not add a doas rule for ${__OS_SUDO_GROUP_32}."
+                    __status=$?
+                    if [ "${__status}" != 0 ]; then
+                        ret_initial_change175_v0=''
+                        return "${__status}"
+                    fi
+                fi
+                chmod 600 /etc/doas.d/ccdc.conf 2>/dev/null
+                __status=$?
+            else
+                print_warning__100_v0 "Neither sudo nor doas is installed: ccdcuser1 logs in, then uses su - with the root password."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_initial_change175_v0=''
+                    return "${__status}"
+                fi
+            fi
+        fi
+    fi
+}
+
+# locked_system_account(user: Text)
+locked_system_account__176_v0() {
+    local user_378="${1}"
+    [ "$(id -u -- "${user_378}")" -lt 1000 ] && awk -F: -v u="${user_378}" '$1==u{f=($2 ~ /^[!*]/)} END{exit !f}' /etc/shadow
+    __status=$?
+    ret_locked_system_account176_v0="$(( __status == 0 ))"
+    return 0
+}
+
+# read_users(single: Text, users_file: Text)
+read_users__177_v0() {
+    local single_366="${1}"
+    local users_file_367="${2}"
+    local raw_368=()
+    if [ "$([ "_${single_366}" == "_" ]; echo $?)" != 0 ]; then
+        raw_368=("${single_366}")
+    else
+        if [ "$([ "_${users_file_367}" == "_" ]; echo $?)" != 0 ]; then
+            local command_25
+            command_25="$(cat -- "${users_file_367}")"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                print_error__101_v0 "Users file '${users_file_367}' not found."
+                __status=$?
+                if [ "${__status}" != 0 ]; then
+                    ret_read_users177_v0=()
+                    return "${__status}"
+                fi
+                ret_read_users177_v0=()
+                return 1
+            fi
+            local content_369="${command_25}"
+            split_lines__5_v0 "${content_369}"
+            local ret_split_lines5_v0__149_25=("${ret_split_lines5_v0[@]}")
+            for line_371 in "${ret_split_lines5_v0__149_25[@]}"; do
+                trim__10_v0 "${line_371}"
+                local ret_trim10_v0__149_51="${ret_trim10_v0}"
+                if [ "$([ "_${ret_trim10_v0__149_51}" == "_" ]; echo $?)" != 0 ]; then
+                    trim__10_v0 "${line_371}"
+                    local ret_trim10_v0__149_77="${ret_trim10_v0}"
+                    raw_368+=("${ret_trim10_v0__149_77}")
+                fi
+            done
+        else
+            login_users__122_v0 
+            local ret_login_users122_v0__152_25=("${ret_login_users122_v0[@]}")
+            for user_377 in "${ret_login_users122_v0__152_25[@]}"; do
+                locked_system_account__176_v0 "${user_377}"
+                local ret_locked_system_account176_v0__153_20="${ret_locked_system_account176_v0}"
+                is_excluded__172_v0 "${user_377}"
+                local ret_is_excluded172_v0__153_56="${ret_is_excluded172_v0}"
+                if [ "$(( ret_locked_system_account176_v0__153_20 && $(( ! ret_is_excluded172_v0__153_56 )) ))" != 0 ]; then
+                    print_info__98_v0 "Leaving ${user_377} alone: a system account without a password (nobody can log in with one)."
+                    __status=$?
+                    if [ "${__status}" != 0 ]; then
+                        ret_read_users177_v0=()
+                        return "${__status}"
+                    fi
+                else
+                    raw_368+=("${user_377}")
+                fi
+            done
+        fi
+    fi
+    local users_381=()
+    for user_382 in "${raw_368[@]}"; do
+        is_excluded__172_v0 "${user_382}"
+        local ret_is_excluded172_v0__159_30="${ret_is_excluded172_v0}"
+        if [ "$(( ! ret_is_excluded172_v0__159_30 ))" != 0 ]; then
+            users_381+=("${user_382}")
+        fi
+    done
+    ret_read_users177_v0=("${users_381[@]}")
+    return 0
+}
+
+typeset -r args_55=("$0" "$@")
+configure_printing__96_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+do_initial_64=0
+generate_only_65=0
+single_66=""
+users_file_67=""
+pcr_file_68=""
+index_69=1
+__length_37=("${args_55[@]}")
+while [ "$(( index_69 < ${#__length_37[@]} ))" != 0 ]; do
+    arg_70="${args_55[${index_69}]?"Index out of bounds (at src/modules/zulu-experimental.ab:172:26)"}"
+    index_69="$(( index_69 + 1 ))"
+    if [ "$(( $([ "_${arg_70}" != "_-h" ]; echo $?) || $([ "_${arg_70}" != "_--help" ]; echo $?) ))" != 0 ]; then
+        print_help__170_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 0
+    elif [ "$([ "_${arg_70}" != "_-i" ]; echo $?)" != 0 ]; then
+        do_initial_64=1
+    elif [ "$([ "_${arg_70}" != "_-g" ]; echo $?)" != 0 ]; then
+        generate_only_65=1
+    elif [ "$(( $(( $([ "_${arg_70}" != "_-u" ]; echo $?) || $([ "_${arg_70}" != "_-U" ]; echo $?) )) || $([ "_${arg_70}" != "_-p" ]; echo $?) ))" != 0 ]; then
+        value_98=""
+        __length_38=("${args_55[@]}")
+        if [ "$(( index_69 < ${#__length_38[@]} ))" != 0 ]; then
+            value_98="${args_55[${index_69}]?"Index out of bounds (at src/modules/zulu-experimental.ab:181:52)"}"
+        fi
+        starts_with__22_v0 "${value_98}" "-"
+        ret_starts_with22_v0__182_35="${ret_starts_with22_v0}"
+        if [ "$(( $([ "_${value_98}" != "_" ]; echo $?) || ret_starts_with22_v0__182_35 ))" != 0 ]; then
+            print_error__101_v0 "Option ${arg_70} needs a value."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            print_help__170_v0 
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            exit 1
+        fi
+        index_69="$(( index_69 + 1 ))"
+        if [ "$([ "_${arg_70}" != "_-u" ]; echo $?)" != 0 ]; then
+            single_66="${value_98}"
+        fi
+        if [ "$([ "_${arg_70}" != "_-U" ]; echo $?)" != 0 ]; then
+            users_file_67="${value_98}"
+        fi
+        if [ "$([ "_${arg_70}" != "_-p" ]; echo $?)" != 0 ]; then
+            pcr_file_68="${value_98}"
+        fi
+    else
+        print_error__101_v0 "Invalid option: ${arg_70}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        print_help__170_v0 
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 1
+    fi
+done
+require_root__87_v0 
+__status=$?
+if [ "${__status}" != 0 ]; then
+    echo "Please run script as root."
+    exit 1
+fi
+configure_printing__96_v0 "${__MODULE_NAME_0}" 0 0
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "$([ "_${users_file_67}" == "_" ]; echo $?)" != 0 ]; then
+    [ -f "${users_file_67}" ]
+    __status=$?
+    if [ "$(( __status != 0 ))" != 0 ]; then
+        print_error__101_v0 "Users file '${users_file_67}' not found."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        exit 1
+    fi
+fi
+print_info__98_v0 "Starting Zulu password generator."
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "$(( ! generate_only_65 ))" != 0 ]; then
+    command_39="$(date)"
+    __status=$?
+    log_line__171_v0 "Script started at ${command_39}"
+fi
+if [ "$(( ! generate_only_65 ))" != 0 ]; then
+    command_40="$(for f in /etc /etc/passwd /etc/shadow /etc/group /etc/gshadow; do
+            case "$(lsattr -d "$f" 2>/dev/null | cut -d' ' -f1)" in *[ia]*) chattr -i -a "$f" 2>/dev/null && printf '%s ' "$f" ;; esac; done)"
+    __status=$?
+    unlocked_111="${command_40}"
+    if [ "$([ "_${unlocked_111}" == "_" ]; echo $?)" != 0 ]; then
+        print_warning__100_v0 "Unlocked ${unlocked_111}(chattr +i would have blocked every password change)."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        note_change__149_v0 "${__MODULE_NAME_0}" "unlocked ${unlocked_111}"
+    fi
+fi
+print_info__98_v0 "The default is to change passwords for every user with a shell except root, ccdcuser1 and ccdcuser2."
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "${do_initial_64}" != 0 ]; then
+    print_info__98_v0 "Performing initial user setup..."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+    initial_change__175_v0 
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi
+read_users__177_v0 "${single_66}" "${users_file_67}"
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+users_383=("${ret_read_users177_v0[@]}")
+read_seed__173_v0 
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+seed_388="${ret_read_seed173_v0}"
+__length_41=("${users_383[@]}")
+print_info__98_v0 "Generating passwords for ${#__length_41[@]} users..."
+__status=$?
+if [ "${__status}" != 0 ]; then
+    exit "${__status}"
+fi
+if [ "$(( ! generate_only_65 ))" != 0 ]; then
+    : > "${__EXPORT_USERS_53}"
+    __status=$?
+fi
+failures_389=0
+for user_390 in "${users_383[@]}"; do
+    zulu_password__144_v0 "${seed_388}" "${user_390}"
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+    code_395="${__status}"
+        print_error__101_v0 "Could not generate a password for ${user_390} (exit ${code_395})."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        failures_389="$(( failures_389 + 1 ))"
+        continue
+    fi
+    password_396="${ret_zulu_password144_v0}"
+    if [ "$(( ! generate_only_65 ))" != 0 ]; then
+        echo "Changing password for user ${user_390}..."
+        set_password__136_v0 "${user_390}" "${password_396}"
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__101_v0 "Failed to change password for ${user_390}."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            log_line__171_v0 "Failed to change password for ${user_390}"
+            failures_389="$(( failures_389 + 1 ))"
+            continue
+        fi
+        print_success__99_v0 "Successfully changed password for ${user_390}."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+        log_line__171_v0 "Successfully changed password for ${user_390}"
+        note_change__149_v0 "${__MODULE_NAME_0}" "seed password set: ${user_390}"
+        printf '%s
+' "${user_390}" >> "${__EXPORT_USERS_53}"
+        __status=$?
+    else
+        if [ "$([ "_${pcr_file_68}" != "_" ]; echo $?)" != 0 ]; then
+            echo "Generated password for user '${user_390}': ${password_396}"
+        fi
+    fi
+    if [ "$([ "_${pcr_file_68}" == "_" ]; echo $?)" != 0 ]; then
+        ( umask 077; printf '%s,%s
+' "${user_390}" "${password_396}" >> "${pcr_file_68}" )
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            print_error__101_v0 "Could not write ${pcr_file_68}."
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+            failures_389="$(( failures_389 + 1 ))"
+        fi
+    fi
+done
+if [ "$(( failures_389 > 0 ))" != 0 ]; then
+    print_error__101_v0 "${failures_389} user(s) could NOT be changed: see the errors above and set those by hand with passwd."
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+else
+    print_success__99_v0 "Done"'!'""
+    __status=$?
+    if [ "${__status}" != 0 ]; then
+        exit "${__status}"
+    fi
+fi
+if [ "$(( ! generate_only_65 ))" != 0 ]; then
+    command_44="$(printf '%s' "${SUDO_USER:-}")"
+    __status=$?
+    me_403="${command_44}"
+    for user_404 in "${users_383[@]}"; do
+        if [ "$([ "_${user_404}" != "_${me_403}" ]; echo $?)" != 0 ]; then
+            print_warning__100_v0 "You are logged in as ${me_403}, and ITS PASSWORD CHANGED TOO. To see it: ccdc ${__MODULE_NAME_0} -g -u ${me_403}"
+            __status=$?
+            if [ "${__status}" != 0 ]; then
+                exit "${__status}"
+            fi
+        fi
+    done
+    if [ "$(( ! do_initial_64 ))" != 0 ]; then
+        print_warning__100_v0 "PLEASE REMEMBER TO CHANGE THE ROOT PASSWORD IF NOT DONE EARLIER."
+        __status=$?
+        if [ "${__status}" != 0 ]; then
+            exit "${__status}"
+        fi
+    fi
+fi
+if [ "$(( failures_389 > 0 ))" != 0 ]; then
+    exit 1
+fi

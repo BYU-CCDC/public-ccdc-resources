@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# @module_name: zulu
-# @mod-imports:
 
 #!/usr/bin/bash
 set -o pipefail
