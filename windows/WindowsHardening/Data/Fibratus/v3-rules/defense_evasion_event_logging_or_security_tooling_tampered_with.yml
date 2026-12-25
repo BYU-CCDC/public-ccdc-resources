@@ -1,0 +1,32 @@
+name: Event logging or security tooling tampered with
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e14
+version: 1.0.0
+description: |
+  Identifies event log clearing, audit policy removal, USN journal deletion, and attempts
+  to stop, kill, or uninstall the team's own sensors (Fibratus, Wazuh/OSSEC, Sysmon,
+  Splunk forwarder). Edit the tool list to match what you deploy.
+labels:
+  tactic.id: TA0005
+  tactic.name: Defense Evasion
+  tactic.ref: https://attack.mitre.org/tactics/TA0005/
+  technique.id: T1562
+  technique.name: Impair Defenses
+  technique.ref: https://attack.mitre.org/techniques/T1562/
+  subtechnique.id: T1562.002
+  subtechnique.name: Disable Windows Event Logging
+  subtechnique.ref: https://attack.mitre.org/techniques/T1562/002/
+condition: >
+  spawn_process and
+  (
+    (ps.name ~= 'wevtutil.exe' and ps.cmdline imatches ('* cl *', '*clear-log*', '*sl *enabled:false*')) or
+    (ps.name ~= 'auditpol.exe' and ps.cmdline imatches ('*/clear*', '*/remove*', '*disable*')) or
+    (ps.name ~= 'fsutil.exe' and ps.cmdline imatches '*usn*deletejournal*') or
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches ('*Clear-EventLog*', '*Remove-EventLog*', '*Limit-EventLog*')) or
+    (ps.name iin ('sc.exe', 'net.exe', 'net1.exe', 'taskkill.exe', 'powershell.exe', 'pwsh.exe', 'msiexec.exe', 'wmic.exe') and
+     ps.cmdline imatches ('*stop*', '*delete*', '*disabled*', '*/im*', '*/pid*', '*Stop-Process*', '*Stop-Service*', '*uninstall*', '*/x*') and
+     ps.cmdline imatches ('*eventlog*', '*fibratus*', '*wazuh*', '*ossec*', '*sysmon*', '*splunk*', '*winlogbeat*', '*nxlog*'))
+  )
+output: >
+  Logging or sensor tampering by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: critical
+min-engine-version: 3.0.0

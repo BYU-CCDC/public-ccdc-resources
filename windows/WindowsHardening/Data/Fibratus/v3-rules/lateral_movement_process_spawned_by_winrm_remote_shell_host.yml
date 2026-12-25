@@ -1,0 +1,25 @@
+name: Process spawned by WinRM remote shell host
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e09
+version: 1.0.0
+description: |
+  Identifies processes spawned by wsmprovhost.exe, the host for PowerShell remoting and
+  evil-winrm sessions. Legitimate if your team manages hosts over WinRM; tune with
+  ps.username.
+labels:
+  tactic.id: TA0008
+  tactic.name: Lateral Movement
+  tactic.ref: https://attack.mitre.org/tactics/TA0008/
+  technique.id: T1021
+  technique.name: Remote Services
+  technique.ref: https://attack.mitre.org/techniques/T1021/
+  subtechnique.id: T1021.006
+  subtechnique.name: Windows Remote Management
+  subtechnique.ref: https://attack.mitre.org/techniques/T1021/006/
+condition: >
+  spawn_process and
+  ps.parent.name ~= 'wsmprovhost.exe' and
+  ps.name not iin ('conhost.exe', 'csc.exe', 'cvtres.exe')
+output: >
+  WinRM session as %ps.username spawned %ps.exe: %ps.cmdline
+severity: medium
+min-engine-version: 3.0.0

@@ -1,0 +1,34 @@
+name: Script file dropped in web root by web server process
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e11
+version: 1.0.0
+description: |
+  Identifies a web server process writing a server-side script into a web root, which is
+  how upload-based webshells land. Add your web root paths if they differ.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1505
+  technique.name: Server Software Component
+  technique.ref: https://attack.mitre.org/techniques/T1505/
+  subtechnique.id: T1505.003
+  subtechnique.name: Web Shell
+  subtechnique.ref: https://attack.mitre.org/techniques/T1505/003/
+condition: >
+  create_file and
+  ps.name iin ('w3wp.exe', 'httpd.exe', 'nginx.exe', 'php-cgi.exe', 'php.exe', 'java.exe', 'tomcat9.exe', 'tomcat10.exe') and
+  file.extension iin ('.aspx', '.asp', '.ashx', '.asmx', '.php', '.phtml', '.php5', '.jsp', '.jspx', '.war', '.cfm') and
+  file.path imatches
+            (
+              '?:\\inetpub\\*',
+              '?:\\xampp\\htdocs\\*',
+              '?:\\wamp*\\www\\*',
+              '?:\\Apache*\\htdocs\\*',
+              '?:\\Program Files*\\Apache*\\htdocs\\*',
+              '?:\\Program Files*\\Apache Software Foundation\\Tomcat*\\webapps\\*',
+              '?:\\nginx*\\html\\*'
+            )
+output: >
+  Web server %ps.exe wrote script %file.path
+severity: high
+min-engine-version: 3.0.0

@@ -1,0 +1,58 @@
+name: DLL written to a Windows system directory by an unusual process
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e26
+version: 1.0.0
+description: |
+  Identifies a DLL created under the Windows directory (System32, SysWOW64 and subfolders) by
+  anything other than the Windows servicing stack, an MSI install, driver install or the spooler.
+  This is how DLLs get planted for service, phantom and search-order hijacks. The stock phantom-DLL
+  rule only knows 14 file names. Writes by System (PID 4) are kept on purpose, because a DLL
+  copied in over SMB to ADMIN$ shows up as written by System.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1574
+  technique.name: Hijack Execution Flow
+  technique.ref: https://attack.mitre.org/techniques/T1574/
+  subtechnique.id: T1574.001
+  subtechnique.name: DLL Search Order Hijacking
+  subtechnique.ref: https://attack.mitre.org/techniques/T1574/001/
+condition: >
+  create_file and
+  file.extension iin ('.dll', '.cpl', '.ocx') and
+  file.path imatches ('?:\\Windows\\*') and
+  file.path not imatches
+            (
+              '?:\\Windows\\WinSxS\\*',
+              '?:\\Windows\\SoftwareDistribution\\*',
+              '?:\\Windows\\servicing\\*',
+              '?:\\Windows\\Temp\\*',
+              '?:\\Windows\\SystemTemp\\*',
+              '?:\\Windows\\assembly\\*',
+              '?:\\Windows\\Microsoft.NET\\*',
+              '?:\\Windows\\Installer\\*',
+              '?:\\Windows\\CbsTemp\\*',
+              '?:\\Windows\\System32\\DriverStore\\*'
+            ) and
+  ps.exe not imatches
+            (
+              '?:\\Windows\\servicing\\TrustedInstaller.exe',
+              '?:\\Windows\\WinSxS\\*\\TiWorker.exe',
+              '?:\\Windows\\System32\\msiexec.exe',
+              '?:\\Windows\\SysWOW64\\msiexec.exe',
+              '?:\\Windows\\System32\\DrvInst.exe',
+              '?:\\Windows\\System32\\poqexec.exe',
+              '?:\\Windows\\System32\\spoolsv.exe',
+              '?:\\Windows\\System32\\svchost.exe',
+              '?:\\Windows\\System32\\wuauclt.exe',
+              '?:\\Windows\\System32\\MoUsoCoreWorker.exe',
+              '?:\\Windows\\System32\\ngen.exe',
+              '?:\\Windows\\Microsoft.NET\\*\\ngen*.exe',
+              '?:\\Windows\\Microsoft.NET\\*\\mscorsvw.exe',
+              '?:\\Windows\\*\\DismHost.exe',
+              '?:\\Windows\\System32\\Dism.exe'
+            )
+output: >
+  %ps.exe (%ps.username) wrote DLL %file.path
+severity: high
+min-engine-version: 3.0.0

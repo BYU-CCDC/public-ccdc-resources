@@ -1,0 +1,31 @@
+name: Security setting weakened via registry
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e15
+version: 1.0.0
+description: |
+  Identifies registry changes that make credential theft or remote access easier:
+  WDigest cleartext credentials, remote UAC filtering off (pass-the-hash with local
+  admins), Restricted Admin RDP, RDP enabled, UAC off, LSA protection off, LM hashes
+  stored, or SMBv1 re-enabled.
+labels:
+  tactic.id: TA0005
+  tactic.name: Defense Evasion
+  tactic.ref: https://attack.mitre.org/tactics/TA0005/
+  technique.id: T1112
+  technique.name: Modify Registry
+  technique.ref: https://attack.mitre.org/techniques/T1112/
+condition: >
+  set_value and
+  (
+    (registry.path imatches '*\\Control\\SecurityProviders\\WDigest\\UseLogonCredential' and registry.data = '1') or
+    (registry.path imatches '*\\Policies\\System\\LocalAccountTokenFilterPolicy' and registry.data = '1') or
+    (registry.path imatches '*\\Control\\Lsa\\DisableRestrictedAdmin' and registry.data = '0') or
+    (registry.path imatches '*\\Control\\Terminal Server\\fDenyTSConnections' and registry.data = '0') or
+    (registry.path imatches '*\\Policies\\System\\EnableLUA' and registry.data = '0') or
+    (registry.path imatches '*\\Control\\Lsa\\RunAsPPL' and registry.data = '0') or
+    (registry.path imatches '*\\Control\\Lsa\\NoLMHash' and registry.data = '0') or
+    (registry.path imatches '*\\Services\\LanmanServer\\Parameters\\SMB1' and registry.data = '1')
+  )
+output: >
+  Security setting %registry.path set to %registry.data by %ps.exe
+severity: high
+min-engine-version: 3.0.0

@@ -1,0 +1,45 @@
+name: Obfuscated PowerShell or AMSI bypass
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e20
+version: 1.0.1
+description: |
+  Identifies encoded or hidden PowerShell command lines, in-memory execution of downloaded
+  code, and common AMSI bypass strings.
+labels:
+  tactic.id: TA0002
+  tactic.name: Execution
+  tactic.ref: https://attack.mitre.org/tactics/TA0002/
+  technique.id: T1059
+  technique.name: Command and Scripting Interpreter
+  technique.ref: https://attack.mitre.org/techniques/T1059/
+  subtechnique.id: T1059.001
+  subtechnique.name: PowerShell
+  subtechnique.ref: https://attack.mitre.org/techniques/T1059/001/
+condition: >
+  spawn_process and
+  (ps.name iin ('powershell.exe', 'pwsh.exe') or ps.pe.file.name iin ('PowerShell.EXE', 'pwsh.dll')) and
+  ps.cmdline imatches
+          (
+            '* -e *',
+            '* -en *',
+            '* -enc*',
+            '* -ec *',
+            '*-EncodedCommand*',
+            '*FromBase64String*',
+            '* -w hidden*',
+            '* -win hidden*',
+            '* -window hidden*',
+            '* -windowstyle hidden*',
+            '*IEX*New-Object*',
+            '*IEX(*',
+            '*IEX (*',
+            '*Invoke-Expression*',
+            '*AmsiUtils*',
+            '*amsiInitFailed*',
+            '*AmsiScanBuffer*',
+            '*System.Reflection.Assembly]::Load*'
+          ) and
+  (ps.parent.name not iin ('svchost.exe') or ps.cmdline not imatches '*\\Fibratus\\Bin\\fibratus.exe*-ArgumentList*run*')
+output: >
+  Suspicious PowerShell by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: high
+min-engine-version: 3.0.0

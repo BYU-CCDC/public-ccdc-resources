@@ -1,0 +1,34 @@
+name: WMI event subscription persistence
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e07
+version: 1.0.0
+description: |
+  Identifies creation of WMI event filters/consumers from the command line, and child
+  processes of the WMI standard event consumer host (scrcons.exe).
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1546
+  technique.name: Event Triggered Execution
+  technique.ref: https://attack.mitre.org/techniques/T1546/
+  subtechnique.id: T1546.003
+  subtechnique.name: Windows Management Instrumentation Event Subscription
+  subtechnique.ref: https://attack.mitre.org/techniques/T1546/003/
+condition: >
+  spawn_process and
+  (
+    ps.parent.name ~= 'scrcons.exe' or
+    (ps.name iin ('powershell.exe', 'pwsh.exe', 'wmic.exe') and ps.cmdline imatches
+                (
+                  '*__EventFilter*',
+                  '*CommandLineEventConsumer*',
+                  '*ActiveScriptEventConsumer*',
+                  '*__FilterToConsumerBinding*',
+                  '*Register-WmiEvent*',
+                  '*Register-CimIndicationEvent*'
+                ))
+  )
+output: >
+  WMI subscription activity by %ps.parent.exe: %ps.exe %ps.cmdline
+severity: high
+min-engine-version: 3.0.0

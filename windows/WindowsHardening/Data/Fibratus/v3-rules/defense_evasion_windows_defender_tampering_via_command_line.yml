@@ -1,0 +1,36 @@
+name: Windows Defender tampering via command line
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e13
+version: 1.0.0
+description: |
+  Identifies Defender being disabled or given exclusions through Set-MpPreference,
+  Add-MpPreference, MpCmdRun, sc/net, or feature removal. The stock registry rules
+  exclude MsMpEng.exe, which is the process that writes these settings when they are
+  changed through PowerShell, so they can miss this path.
+labels:
+  tactic.id: TA0005
+  tactic.name: Defense Evasion
+  tactic.ref: https://attack.mitre.org/tactics/TA0005/
+  technique.id: T1562
+  technique.name: Impair Defenses
+  technique.ref: https://attack.mitre.org/techniques/T1562/
+  subtechnique.id: T1562.001
+  subtechnique.name: Disable or Modify Tools
+  subtechnique.ref: https://attack.mitre.org/techniques/T1562/001/
+condition: >
+  spawn_process and
+  (
+    (ps.name iin ('powershell.exe', 'pwsh.exe') and ps.cmdline imatches
+                (
+                  '*Set-MpPreference*-Disable*',
+                  '*Add-MpPreference*-Exclusion*',
+                  '*Set-MpPreference*-Exclusion*',
+                  '*Uninstall-WindowsFeature*Defender*',
+                  '*Remove-WindowsFeature*Defender*'
+                )) or
+    (ps.name ~= 'MpCmdRun.exe' and ps.cmdline imatches '*-RemoveDefinitions*') or
+    (ps.name iin ('sc.exe', 'net.exe', 'net1.exe') and ps.cmdline imatches ('*stop*WinDefend*', '*config*WinDefend*disabled*', '*delete*WinDefend*'))
+  )
+output: >
+  Defender tampering by %ps.username via %ps.parent.exe: %ps.cmdline
+severity: high
+min-engine-version: 3.0.0

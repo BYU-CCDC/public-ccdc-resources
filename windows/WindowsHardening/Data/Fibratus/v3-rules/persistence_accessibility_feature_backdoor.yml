@@ -1,0 +1,43 @@
+name: Accessibility feature backdoor
+id: 3f6b1c2e-8a41-4d7e-9c55-1a2b3c4d5e06
+version: 1.0.0
+description: |
+  Identifies the sticky keys / utilman class of backdoor: an IFEO Debugger value set on
+  an accessibility binary, an accessibility binary that is a renamed shell, or winlogon
+  spawning a shell directly. Each gives a SYSTEM shell at the RDP/console login screen.
+labels:
+  tactic.id: TA0003
+  tactic.name: Persistence
+  tactic.ref: https://attack.mitre.org/tactics/TA0003/
+  technique.id: T1546
+  technique.name: Event Triggered Execution
+  technique.ref: https://attack.mitre.org/techniques/T1546/
+  subtechnique.id: T1546.008
+  subtechnique.name: Accessibility Features
+  subtechnique.ref: https://attack.mitre.org/techniques/T1546/008/
+condition: >
+  (set_value and
+   registry.path imatches '*\\Image File Execution Options\\*\\Debugger' and
+   registry.path imatches
+            (
+              '*\\sethc.exe\\*',
+              '*\\utilman.exe\\*',
+              '*\\osk.exe\\*',
+              '*\\magnify.exe\\*',
+              '*\\narrator.exe\\*',
+              '*\\displayswitch.exe\\*',
+              '*\\atbroker.exe\\*'
+            )
+  ) or
+  (spawn_process and
+   ps.name iin ('sethc.exe', 'utilman.exe', 'osk.exe', 'magnify.exe', 'narrator.exe', 'displayswitch.exe', 'atbroker.exe') and
+   ps.pe.file.name iin ('cmd.exe', 'powershell.exe', 'pwsh.exe', 'explorer.exe')
+  ) or
+  (spawn_process and
+   ps.parent.name ~= 'winlogon.exe' and
+   ps.name iin ('cmd.exe', 'powershell.exe', 'pwsh.exe')
+  )
+output: >
+  Accessibility feature backdoor: %evt.name by %ps.exe (%registry.path %ps.cmdline)
+severity: critical
+min-engine-version: 3.0.0
